@@ -1,13 +1,17 @@
 {
   "files": {
-    "main.css": "/logicloomer-website/static/css/main.95d4a3bf.css",
-    "main.js": "/logicloomer-website/static/js/main.04dfb4db.js",
+    "main.css": "/logicloomer-website/static/css/main.3da74df1.css",
+    "main.js": "/logicloomer-website/static/js/main.a5e41c1b.js",
+    "static/js/309.98de806c.chunk.js": "/logicloomer-website/static/js/309.98de806c.chunk.js",
+    "static/js/30.52c6c7ce.chunk.js": "/logicloomer-website/static/js/30.52c6c7ce.chunk.js",
     "index.html": "/logicloomer-website/index.html",
-    "main.95d4a3bf.css.map": "/logicloomer-website/static/css/main.95d4a3bf.css.map",
-    "main.04dfb4db.js.map": "/logicloomer-website/static/js/main.04dfb4db.js.map"
+    "main.3da74df1.css.map": "/logicloomer-website/static/css/main.3da74df1.css.map",
+    "main.a5e41c1b.js.map": "/logicloomer-website/static/js/main.a5e41c1b.js.map",
+    "309.98de806c.chunk.js.map": "/logicloomer-website/static/js/309.98de806c.chunk.js.map",
+    "30.52c6c7ce.chunk.js.map": "/logicloomer-website/static/js/30.52c6c7ce.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.95d4a3bf.css",
-    "static/js/main.04dfb4db.js"
+    "static/css/main.3da74df1.css",
+    "static/js/main.a5e41c1b.js"
   ]
 }
