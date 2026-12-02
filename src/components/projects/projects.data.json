@@ -1,0 +1,684 @@
+{
+  "categories": [
+    {
+      "id": "agents",
+      "label": "Agents and LLMs",
+      "icon": "robot"
+    },
+    {
+      "id": "data",
+      "label": "Data and platforms",
+      "icon": "database"
+    },
+    {
+      "id": "vision",
+      "label": "Vision and edge",
+      "icon": "eye"
+    },
+    {
+      "id": "infra",
+      "label": "Infrastructure",
+      "icon": "server"
+    },
+    {
+      "id": "open",
+      "label": "Open source",
+      "icon": "code-branch"
+    },
+    {
+      "id": "venture",
+      "label": "Ventures",
+      "icon": "store"
+    }
+  ],
+  "selected": [
+    "mcp-gateway",
+    "marketing-operations",
+    "ai-sales",
+    "rapid-okr"
+  ],
+  "newest": "auto-fix",
+  "projects": [
+    {
+      "slug": "mcp-gateway",
+      "title": "One-Login MCP Gateway",
+      "category": "agents",
+      "year": "2026",
+      "status": "Production",
+      "role": "Lead architect",
+      "useCase": "Ask Claude about your own goals, reviews and AI progress, behind one company login.",
+      "users": "Staff at every level, and the AI assistants they already use.",
+      "problem": "One server and one login per product meant a new deployment and a new sign-in every time a product joined.",
+      "built": "One shared, read-only MCP server. The core runs OAuth 2.1 (PKCE, company single sign-on, signed tokens, a revocation denylist); each product adds only its tools and its own backend credential.",
+      "decision": "A credential seam, so the core never learns how a backend token is made. Read-only by design: **whatever you can see in the app is exactly what Claude sees**. New tools ship behind a release allowlist.",
+      "figure": "25 tools live",
+      "figures": [
+        {
+          "value": "25",
+          "label": "tools live"
+        },
+        {
+          "value": "8",
+          "label": "more held behind the release allowlist"
+        },
+        {
+          "value": "30",
+          "label": "tools in an earlier product, ported at full parity"
+        }
+      ],
+      "outcome": "Staff query their own platform data from Claude, and the next product plugs in without a new deployment. It replaced a throwaway Python prototype.",
+      "stack": [
+        "TypeScript",
+        "Node.js",
+        "Fastify",
+        "MCP",
+        "OAuth 2.1",
+        "PostgreSQL",
+        "AWS"
+      ],
+      "plate": "mcp"
+    },
+    {
+      "slug": "marketing-operations",
+      "title": "Marketing Operations",
+      "category": "data",
+      "year": "2026",
+      "status": "Production",
+      "role": "Lead architect",
+      "useCase": "Turn a creative brief into a costed project, where the AI reads and the code prices.",
+      "users": "Account managers and finance at an in-house marketing agency.",
+      "problem": "An earlier demo did the money maths in the browser and silently lost revenue.",
+      "built": "One platform where the agency costs briefs, translates copy, signs off assets and checks drafts.",
+      "decision": "**The model never produces a price**. It reads the brief; the server derives every number, and approval freezes the price. **One code path for every change**, whether it comes from the screen, the API or an AI assistant over MCP.",
+      "figure": "Six tools on one backend",
+      "figures": [
+        {
+          "value": "6",
+          "label": "tools on one backend"
+        }
+      ],
+      "outcome": "In production on AWS: six tools on one backend, and the same rules whether a person or an AI assistant makes the change.",
+      "stack": [
+        "FastAPI",
+        "Next.js",
+        "PostgreSQL",
+        "DSPy",
+        "MCP",
+        "AWS"
+      ],
+      "plate": "marketing"
+    },
+    {
+      "slug": "ai-sales",
+      "title": "AI Sales Assistant",
+      "category": "agents",
+      "year": "2025",
+      "status": "Production",
+      "role": "Lead developer",
+      "useCase": "Specs, certifications and compatibility answers for a sales floor, each with its sources.",
+      "users": "Sales and pre-sales staff.",
+      "problem": "Reps waited on product teams for answers that sat in spec sheets, certification files and software notes.",
+      "built": "A chat assistant whose router sends each question to a hardware, software, eco-certification or multi-agent path; the specialists run in parallel.",
+      "decision": "**Every answer comes back with its sources, a confidence and its timing**. Editing an earlier message rewinds the conversation's memory, so a corrected question never inherits a wrong answer.",
+      "next": "A 2026 prototype: an MCP server where **the model never invents a value**. Code alone cross-checks every value across sources and returns verified, single source, conflict or no data. 107 tests.",
+      "outcome": "Reps stopped pinging product teams for answers the system now gives in seconds.",
+      "stack": [
+        "Python",
+        "FastAPI",
+        "LangGraph",
+        "Gemini",
+        "PostgreSQL",
+        "Qdrant",
+        "Redis",
+        "AWS"
+      ],
+      "plate": "sales"
+    },
+    {
+      "slug": "rapid-okr",
+      "title": "Rapid-OKR",
+      "category": "data",
+      "year": "2025",
+      "status": "Production",
+      "role": "Lead architect",
+      "useCase": "An enterprise AI platform 1,300 people rely on.",
+      "users": "1,300+ staff setting goals and being evaluated.",
+      "brief": "Turn company strategy into how 1,300 people actually set goals and get evaluated, without a wall of forms.",
+      "decision": "I split the system on one rule: **prompts for judgement, code for determinism**. The LLM elicits and scores; a deterministic core aggregates and gates. That is why the output never flickers run to run.",
+      "figure": "Used by 1,300+ people",
+      "figures": [
+        {
+          "value": "1,300+",
+          "label": "people use it"
+        }
+      ],
+      "outcome": "Goal-setting went from weeks of spreadsheets to one guided session, shipped to 1,300+ on AWS ECS.",
+      "stack": [
+        "FastAPI",
+        "Next.js",
+        "pgvector",
+        "DSPy",
+        "AWS"
+      ],
+      "plate": "rapidokr"
+    },
+    {
+      "slug": "auto-fix",
+      "title": "Auto Issue Solver",
+      "category": "agents",
+      "year": "2026",
+      "status": "Production",
+      "role": "Lead architect",
+      "useCase": "Production errors turn into tested fixes on dev, with no one writing the code.",
+      "users": "The developers of a live internal pricing tool.",
+      "brief": "Keep a live internal pricing tool healthy without a developer chasing every traceback by hand.",
+      "decision": "The agent faces every gate a developer does: it has to **reproduce the error with a failing test first**, clear lint, format, type and test checks, and answer the code review, all inside a sandbox. It can release to dev on its own; **production still needs a human approval** and a release tag.",
+      "figure": "Reads the dev and prod logs every six hours",
+      "outcome": "Every six hours it reads the dev and prod logs, files each new error once and works the queue. A person only steps in to approve the release to production.",
+      "stack": [
+        "Claude Code",
+        "GitHub Actions",
+        "AWS"
+      ],
+      "plate": "autofix"
+    },
+    {
+      "slug": "transformation-manager",
+      "title": "Transformation Manager",
+      "category": "data",
+      "year": "2026",
+      "status": "Production",
+      "role": "Lead developer",
+      "useCase": "Where a transformation office runs its workstreams: who drives, what is due, what leadership reads.",
+      "users": "A transformation office and the leaders who read its reports.",
+      "brief": "Give a transformation office one place to run its workstreams: who drives and who approves, what each milestone owes this month, and what leadership reads at the end of it.",
+      "built": "The infrastructure is code: seven stacks per environment (network, data, DNS, secrets, edge, compute, deploys), with deploys allowed only from the right repository and environment.",
+      "decision": "The server holds every rule; the screen only mirrors it. And the AI works as a contributor: **it drafts, it never approves and never makes a business decision**. If the model fails on report day, **nothing is sent** until it is fixed.",
+      "figure": "7 infrastructure stacks per environment",
+      "figures": [
+        {
+          "value": "7",
+          "label": "infrastructure stacks per environment"
+        }
+      ],
+      "outcome": "In production on AWS: a web app, a Teams bot, and a monthly leadership report that the system drafts and sends.",
+      "stack": [
+        "FastAPI",
+        "Next.js",
+        "PostgreSQL",
+        "Bedrock",
+        "Teams",
+        "AWS CDK"
+      ],
+      "plate": "transformation"
+    },
+    {
+      "slug": "workflow-intel",
+      "title": "Workflow Intelligence",
+      "category": "data",
+      "year": "2026",
+      "status": "Pilot",
+      "role": "Lead architect",
+      "useCase": "Where a company's working time actually goes, answered without a survey.",
+      "users": "A transformation office and business-unit leaders.",
+      "brief": "Find the workflows worth automating first, from data the company already owns, so the pod works on the right problem.",
+      "decision": "Strip identity at extraction, not at the report, so **no name ever reaches the analysis**. Every figure recomputes deterministically from the corpus and a committed grouping file, and **every finding cites its evidence**.",
+      "figure": "1,000+ work profiles read into 34 workflow families",
+      "figures": [
+        {
+          "value": "1,000+",
+          "label": "work profiles read"
+        },
+        {
+          "value": "34",
+          "label": "workflow families"
+        },
+        {
+          "value": "14",
+          "label": "findings ranked"
+        }
+      ],
+      "outcome": "Read 1,000+ work profiles into 34 workflow families and ranked 14 findings to act on or validate first.",
+      "stack": [
+        "Python",
+        "PostgreSQL",
+        "Playwright"
+      ],
+      "plate": "workflow"
+    },
+    {
+      "slug": "work-intel-capstone",
+      "title": "Work Intelligence Capstone",
+      "category": "data",
+      "year": "2026",
+      "status": "Pilot",
+      "role": "Technical coach",
+      "useCase": "With a Northwestern University capstone team: where a department's work gets stuck, read from its own words.",
+      "users": "Operations leaders.",
+      "brief": "Rebuild a department's workflows from what its people wrote about their own work, find where the work gets stuck, and rank those blockers.",
+      "decision": "The method is the team's. I coach them and run the platform it ships on, and hold two rules: **anything the model inferred must look different from what a person actually said**, and quotes and names never leave the server.",
+      "outcome": "A testing version runs on AWS: each run is queued, the web app receives only a redacted bundle, and every value stream in the department has been run end to end.",
+      "stack": [
+        "Claude on Bedrock",
+        "Gemini",
+        "FastAPI",
+        "Next.js",
+        "Terraform"
+      ],
+      "plate": "capstone"
+    },
+    {
+      "slug": "spec-bridge",
+      "title": "Product Spec Bridge",
+      "category": "data",
+      "year": "2026",
+      "status": "Prototype",
+      "useCase": "Read a product line's spec workbook into the company's new data standard without guessing a value.",
+      "users": "A product team that keeps its spec workbook, and the data team that needs standard data.",
+      "problem": "About 850 models by about 570 attributes cannot be mapped by hand, and the workbook's columns change meaning over time.",
+      "decision": "Rules are keyed to column codes, not positions, and bound to what each column meant when the rule was written. **A changed column withholds its attribute instead of guessing.** Bad values are listed, never coerced. Every run writes a hash manifest.",
+      "figure": "3.6% of values rejected and listed, none coerced",
+      "figures": [
+        {
+          "value": "About 850",
+          "label": "models"
+        },
+        {
+          "value": "About 570",
+          "label": "attributes"
+        },
+        {
+          "value": "3.6%",
+          "label": "of values rejected and listed, none coerced"
+        }
+      ],
+      "stack": [
+        "Python",
+        "SQLAlchemy",
+        "FastAPI",
+        "Next.js",
+        "Terraform",
+        "AWS"
+      ],
+      "plate": "specbridge"
+    },
+    {
+      "slug": "vlm",
+      "title": "VLM Document Pipeline",
+      "category": "vision",
+      "year": "2026",
+      "useCase": "Six layers of vision-language with an AI-auditor loop.",
+      "decision": "An auditor model checks every extraction against the schema before it ships, so the output stays brand-compliant without a human in the loop.",
+      "outcome": "Manual brand review dropped from every document to the exceptions only.",
+      "stack": [
+        "Gemini Vision",
+        "Pydantic"
+      ],
+      "plate": "vlm"
+    },
+    {
+      "slug": "bid-cost",
+      "title": "Bid Cost Forecaster",
+      "category": "data",
+      "year": "2026",
+      "status": "Prototype",
+      "useCase": "The blended future unit cost of every product in a multi-month bid, in the sheet analysts already use.",
+      "users": "Pricing analysts quoting multi-month tenders.",
+      "decision": "The maths is pure code apart from reading and writing the sheet; edge cases are flagged, never blocked; every confirmed quote writes an audit row.",
+      "stack": [
+        "Google Apps Script",
+        "Google Sheets"
+      ],
+      "plate": "bidcost"
+    },
+    {
+      "slug": "gpu-cluster",
+      "title": "GPU Training Cluster",
+      "category": "infra",
+      "year": "2025",
+      "useCase": "Run this image on this many GPUs, without knowing which machine has what.",
+      "users": "ML engineers.",
+      "decision": "Three mismatched GPU machines form one Kubernetes pool: Ray for training, Docker and Ansible for everything else, and GPU metrics watched in Grafana.",
+      "figure": "3 RTX 4090 and 5 RTX 3060 in one pool",
+      "figures": [
+        {
+          "value": "3",
+          "label": "nodes"
+        },
+        {
+          "value": "3",
+          "label": "RTX 4090"
+        },
+        {
+          "value": "5",
+          "label": "RTX 3060, in the same pool"
+        }
+      ],
+      "stack": [
+        "Kubernetes",
+        "Ray",
+        "Ansible",
+        "Docker",
+        "Prometheus",
+        "Grafana"
+      ],
+      "plate": "gpucluster"
+    },
+    {
+      "slug": "object-detection",
+      "title": "Large-Scale Object Detection",
+      "category": "vision",
+      "year": "2024",
+      "role": "Lead developer",
+      "useCase": "Half a million images, organised and trained to mAP 0.82.",
+      "decision": "Half a million images will not train on one box. I stood up an 8-GPU Kubernetes cluster with Hadoop pipelines feeding SSD-backed nodes, and ran distributed PyTorch across the lot.",
+      "figure": "500K images, mAP 0.82",
+      "figures": [
+        {
+          "value": "500K",
+          "label": "images"
+        },
+        {
+          "value": "0.82",
+          "label": "mAP"
+        }
+      ],
+      "outcome": "Built the whole loop from raw data to a deployed detector at mAP 0.82 over 500K images.",
+      "stack": [
+        "PyTorch",
+        "8-GPU K8s",
+        "Hadoop"
+      ],
+      "plate": "detection"
+    },
+    {
+      "slug": "distillation",
+      "title": "Model Distillation",
+      "category": "agents",
+      "year": "2024",
+      "useCase": "A 600M-parameter teacher squeezed into a faster student.",
+      "figure": "2x the speed at the same quality",
+      "outcome": "Same quality at **2x the speed**. The model that was too slow for production became the one in production.",
+      "stack": [
+        "Optimisation",
+        "NLP"
+      ],
+      "plate": "distillation"
+    },
+    {
+      "slug": "sensai",
+      "title": "SensAI Sketch Recognition",
+      "category": "vision",
+      "year": "2022",
+      "status": "Production",
+      "role": "Lead architect",
+      "useCase": "Real-time stroke recognition that turns a whiteboard scrawl into a clean shape.",
+      "brief": "Give an interactive whiteboard the sense to read a rough hand-drawn box or arrow and snap it to the shape the person meant, without a round trip to a server.",
+      "decision": "I modelled a sketch as the sequence of strokes you draw, not a flat bitmap, so an LSTM/GNN reads it the way a person makes it. Then I compressed the model hard enough to run inference on the panel itself.",
+      "outcome": "Shipped on ViewSonic interactive whiteboards: draw a rough box, get a crisp shape, all on-device.",
+      "stack": [
+        "LSTM/GNN",
+        "PyTorch",
+        "Edge"
+      ],
+      "plate": "sensai"
+    },
+    {
+      "slug": "human-vision",
+      "title": "Human-Centric Vision",
+      "category": "vision",
+      "year": "2022",
+      "role": "Lead architect",
+      "useCase": "Pose, gaze and expression read live on low-power edge hardware.",
+      "decision": "Constrained edge hardware left no room for a heavy backbone, so I used Lie-algebraic keypoint transforms for pose and distilled DinoV2 down into a RegNet-800 for expression. All three signals run in real time without a GPU.",
+      "figure": "Pose 80% and eye status 85% real-time accuracy",
+      "figures": [
+        {
+          "value": "80%",
+          "label": "pose accuracy, in real time"
+        },
+        {
+          "value": "85%",
+          "label": "eye-status accuracy, in real time"
+        }
+      ],
+      "outcome": "Pose at 80% and eye-status at 85% real-time accuracy, on device, in C++.",
+      "stack": [
+        "ONNX Runtime",
+        "OpenVINO",
+        "DinoV2"
+      ],
+      "plate": "humanvision"
+    },
+    {
+      "slug": "lpr",
+      "title": "Licence-Plate Recognition",
+      "category": "vision",
+      "year": "2021",
+      "status": "Production",
+      "role": "AI developer",
+      "useCase": "A plate reader quick enough to keep up with a production line.",
+      "decision": "TensorRT and CUDA did the heavy lifting so the pipeline stayed in step with the line, no rack of GPUs behind it.",
+      "outcome": "Shipped into industrial production, reading plates on the edge in real time.",
+      "stack": [
+        "TensorRT",
+        "CUDA",
+        "OpenCV"
+      ],
+      "plate": "lpr"
+    },
+    {
+      "slug": "defect",
+      "title": "LCD Defect Detection",
+      "category": "vision",
+      "year": "2021",
+      "role": "AI developer",
+      "useCase": "A model that learned what a good panel looks like, then flagged the ones that were not.",
+      "decision": "Defects were rare and never looked the same twice, so labelling them was a losing game. A variational autoencoder trained only on good panels caught the bad ones by how poorly they reconstructed.",
+      "figure": "85% production accuracy",
+      "figures": [
+        {
+          "value": "85%",
+          "label": "production accuracy"
+        }
+      ],
+      "outcome": "85% production accuracy, owned end to end from data curation to a containerised deploy.",
+      "stack": [
+        "VAE",
+        "PyTorch",
+        "Docker"
+      ],
+      "plate": "defect"
+    },
+    {
+      "slug": "smart-manufacturing",
+      "title": "Smart Manufacturing Analytics",
+      "category": "data",
+      "year": "2020",
+      "role": "AI developer",
+      "useCase": "Models that help large manufacturers hold tighter tolerances on the parts they make.",
+      "decision": "Precision problems live in the process data, so the work started there, not with a bigger model. Feature engineering and statistics first, until the dataset could be trusted; then boosted trees, built from scratch.",
+      "figure": "The first of three production systems at Neurelli",
+      "outcome": "Trained on a Docker, Kubernetes and Kubeflow cluster and deployed on the client's own site: the first of three production systems at Neurelli.",
+      "stack": [
+        "Feature engineering",
+        "Boosted trees",
+        "Kubeflow"
+      ],
+      "plate": "manufacturing"
+    },
+    {
+      "slug": "maestro",
+      "title": "Maestro",
+      "category": "open",
+      "year": "2026",
+      "status": "Open source",
+      "role": "Author",
+      "useCase": "Runs every Claude Code task through the same gates: live docs, a design mockup before UI code, tests, a security scan and review.",
+      "users": "Developers who use Claude Code, alone or as a team.",
+      "problem": "AI coding sessions skip steps, work from stale docs and ship UI that looks generated.",
+      "decision": "A lean router skill held under a 12,000-byte budget by CI; each gate's detail loads only when its step fires, so it survives context compaction.",
+      "figure": "10 releases, v1.12.1 to v1.21.0",
+      "figures": [
+        {
+          "value": "10",
+          "label": "releases, v1.12.1 to v1.21.0"
+        },
+        {
+          "value": "42,844",
+          "label": "bytes in the main skill before; about 12,000 now"
+        }
+      ],
+      "stack": [
+        "Markdown skills",
+        "Bash",
+        "Python",
+        "Node.js",
+        "GitHub Actions"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/my-claude-maestro"
+        }
+      ],
+      "plate": "maestro"
+    },
+    {
+      "slug": "cv-fit",
+      "title": "cv-fit",
+      "category": "open",
+      "year": "2026",
+      "status": "In progress",
+      "role": "Author",
+      "useCase": "Score a CV against one job posting, the same way every time.",
+      "users": "Job seekers.",
+      "decision": "The model rates six dimensions against fixed anchors and must quote the CV word for word; a quote that is not in the CV is rejected, and a script does the weighted maths.",
+      "stack": [
+        "Python",
+        "pytest"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/cv-fit"
+        }
+      ],
+      "plate": "cvfit"
+    },
+    {
+      "slug": "medbuddy",
+      "title": "MedBuddy",
+      "category": "open",
+      "useCase": "A voice-first medication assistant for elderly patients in Taiwan. Ask about a drug in Mandarin on LINE, get a plain-language answer back, spoken and written.",
+      "stack": [
+        "DSPy",
+        "Gemini",
+        "LINE"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/medbuddy"
+        }
+      ],
+      "plate": "medbuddy"
+    },
+    {
+      "slug": "market-bot",
+      "title": "Pravy's Market Bot",
+      "category": "open",
+      "year": "2026",
+      "useCase": "A live agent that runs a CAN SLIM screen over the NSE and posts a morning, evening and weekly digest to Telegram. It schedules itself and skips the holidays.",
+      "decision": "A Cloudflare Worker cron starts the jobs, because GitHub's own cron ran up to 64 minutes late.",
+      "figure": "56+ tests",
+      "figures": [
+        {
+          "value": "56+",
+          "label": "tests"
+        }
+      ],
+      "stack": [
+        "Python",
+        "Gemini",
+        "Telegram",
+        "Cloudflare Workers"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/pravys-market-bot"
+        }
+      ],
+      "plate": "marketbot"
+    },
+    {
+      "slug": "outfit",
+      "title": "Outfit Recommender",
+      "category": "open",
+      "useCase": "A multi-agent system that reads an outfit photo and gives styling feedback, orchestrated with LangGraph.",
+      "stack": [
+        "LangGraph",
+        "Gemini",
+        "Python"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/outfit-recommender"
+        }
+      ],
+      "plate": "outfit"
+    },
+    {
+      "slug": "medextract",
+      "title": "Medical Summary Builder",
+      "category": "open",
+      "useCase": "Pulls a structured medical history out of long disability-case PDFs into a clean document. Judgement in the model, shape held by a Pydantic schema.",
+      "stack": [
+        "LLM",
+        "Pydantic",
+        "PDF"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/Medical-info-extractor"
+        }
+      ],
+      "plate": "medextract"
+    },
+    {
+      "slug": "blend",
+      "title": "Blend n Bubbles",
+      "category": "venture",
+      "year": "2025 to 2026",
+      "status": "Venture",
+      "role": "Founder",
+      "useCase": "A bubble-tea brand I founded, with the website and the back office it runs on.",
+      "users": "Customers, shop staff and partners.",
+      "built": "The website (menu, offers, loyalty, events), mini-games that win discount vouchers, staff check-in, and a daily digest of reviews and sales.",
+      "decision": "**The server decides money**: a voucher is never issued on a score the browser reports.",
+      "figure": "11 tagged releases, to v2.5.0",
+      "figures": [
+        {
+          "value": "11",
+          "label": "tagged releases, to v2.5.0"
+        }
+      ],
+      "stack": [
+        "React",
+        "Firebase",
+        "Cloudflare Workers",
+        "Google Apps Script",
+        "GitHub Actions"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/blendnbubbles"
+        }
+      ]
+    }
+  ]
+}

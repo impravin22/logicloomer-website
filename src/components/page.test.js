@@ -1,93 +1,98 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import Main from "./Main";
-import { PROJECTS, OPEN } from "./projects/data";
-import { CV_URL, EMAIL, GITHUB_URL, GITLAB_URL, MAP_URL, PHONE, PHONE_URL } from "./site";
+import { MemoryRouter } from "react-router-dom";
+import { ThemeProvider } from "styled-components";
+import { THEMES } from "./Themes";
+import { MotionProvider } from "./motion";
+import Home from "../pages/Home";
+import { PROJECTS, SLUGS } from "./projects/projects";
+import { EMAIL, GITHUB_URL, GITLAB_URL, PHONE, PHONE_URL } from "./site";
+import { ABOUT_PATH, BASENAME, workPath } from "../navigation/routes";
+import { childrenOf, elementsIn } from "../domTestKit";
+import { TEXT_SCOPE, loadInternalNames } from "../site/internalNames";
 
-// The whole portfolio page, as Main renders it: its outline, its links, what
-// it does when the sandbox fails, and how the sandbox treats hostile text.
+// The whole home page, as it is drawn inside the site's theme and its one
+// answer to "is the background motion paused?": its outline, its links, its
+// one motion control, and the words it must never show.
 
-// Force the reduced-motion branch, as in redesign.test.js, so a run resolves
-// synchronously with no packet timers. Prefixed "mock" for jest's hoist guard.
-const mockFlags = { reduce: true };
-jest.mock("framer-motion", () => {
-  const actual = jest.requireActual("framer-motion");
-  return { __esModule: true, ...actual, useReducedMotion: () => mockFlags.reduce };
-});
-
-// Main takes no props, so the page's own Sandbox is wrapped: when a test sets
-// `mockSandbox.override`, the real Sandbox receives it through its `sandbox`
-// prop, inside the real page. Read at render time, after initialisation.
-const mockSandbox = { override: null };
-jest.mock("./Sandbox", () => {
-  const actual = jest.requireActual("./Sandbox");
-  const { createElement } = jest.requireActual("react");
-  const SandboxWithOverride = (props) =>
-    createElement(actual.default, mockSandbox.override ? { ...props, sandbox: mockSandbox.override } : props);
-  return { __esModule: true, ...actual, default: SandboxWithOverride };
-});
-
-const SANDBOX_DOWN = "The sandbox could not start. The work above shows the same systems.";
-const SANDBOX_ERROR = "The sandbox failed on purpose in this test.";
-const LONG_REQUEST_LENGTH = 10000;
 // A link that runs script, in any case and after any leading space.
 const SCRIPT_SCHEME = /^\s*javascript:/i;
-const REGION_NAMES = ["Field notes", "The orchestrator", "What I do", "Where I've been", "Let's build something worth shipping."];
+const REGION_NAMES = ["Selected work", "All work", "Open source", "Ventures", "About", "Contact"];
+const MODES = ["dark", "light"];
+// What must never be drawn: the internal names, read from the private list
+// that is kept out of git (see site/internalNames.js). With no such list,
+// loading throws and this suite fails.
+const INTERNAL_NAMES = loadInternalNames().filter((rule) => rule.scope === TEXT_SCOPE);
+// Written as character codes, so this file holds neither dash.
+const DASHES = new RegExp(`[${String.fromCharCode(0x2014)}${String.fromCharCode(0x2013)}]`);
+// A dot set between two facts, in place of a sentence.
+const MIDDLE_DOT = String.fromCharCode(0x00b7);
+// Attributes that hold no words: generated class names and drawing data.
+const WORDLESS_ATTRIBUTES = ["class", "d", "viewBox", "style"];
+const ORIGINAL_MATCH_MEDIA = window.matchMedia;
 
-const Thrower = () => {
-  throw new Error(SANDBOX_ERROR);
-};
-
-// The page's fixed addresses, from site.js and the components: the address,
-// the phone number, the owner's GitHub and GitLab, each repo the data links,
-// the in-page sections and notes, the map and the CV.
-const SECTION_ANCHORS = ["#top", "#work", "#about", "#contact"];
-const NOTE_ANCHORS = PROJECTS.map((project) => `#note-${project.id}`);
-const REPO_URLS = [...PROJECTS, ...OPEN].map((entry) => entry.href).filter(Boolean);
+// The page's fixed addresses: the mail, the phone number, the two profiles,
+// the selected work on this page, the about page and each project's page.
+const WORK_HREFS = SLUGS.map((slug) => `${BASENAME}${workPath(slug)}`);
 const ALLOWED_HREFS = new Set([
   `mailto:${EMAIL}`,
   PHONE_URL,
   GITHUB_URL,
   GITLAB_URL,
-  ...REPO_URLS,
-  ...SECTION_ANCHORS,
-  ...NOTE_ANCHORS,
-  MAP_URL,
-  CV_URL,
+  "#work",
+  `${BASENAME}${ABOUT_PATH}`,
+  ...WORK_HREFS,
 ]);
 
-// Every link, including those inside a closed note.
+// Every list whole and the screen wide, so the page draws every card it has.
+const WHOLE_PAGE = "/?all=1&open=1";
+const wideScreen = () => {
+  window.matchMedia = (query) => ({ ...ORIGINAL_MATCH_MEDIA(query), matches: query.includes("min-width") });
+};
+
+const drawPage = (entry = WHOLE_PAGE, mode = "dark") =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <ThemeProvider theme={THEMES[mode]}>
+        <MotionProvider>
+          <Home />
+        </MotionProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+
 const allLinks = () => screen.getAllByRole("link", { hidden: true });
 const hrefOf = (link) => link.getAttribute("href") ?? "";
 const relTokens = (link) => (link.getAttribute("rel") ?? "").split(/\s+/);
 // An element's words as a reader gets them, the visually hidden ones included.
 const wordsOf = (element) => element.textContent.replace(/\s+/g, " ").trim();
-const levelOf =(heading) => Number(heading.getAttribute("aria-level") ?? heading.tagName.slice(1));
+const levelOf = (heading) => Number(heading.getAttribute("aria-level") ?? heading.tagName.slice(1));
 // Every id the page carries, read from its markup.
 const pageIds = () => [...document.body.innerHTML.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1]);
+// Every word the page puts in front of a reader: its text, and each attribute that can hold words.
+const everythingSaid = (root) =>
+  [root, ...elementsIn(root)]
+    .flatMap((node) => [...node.attributes])
+    .filter((attribute) => !WORDLESS_ATTRIBUTES.includes(attribute.name))
+    .map((attribute) => attribute.value)
+    .concat(root.textContent);
 
-const orchestrator = () => screen.getByRole("group", { name: /^Interactive agent orchestrator/ });
-const requestBox = () => within(orchestrator()).getByRole("textbox", { name: "Type a request to route" });
-const routeButton = () => within(orchestrator()).getByRole("button", { name: "Route" });
-
-const routeRequest = async (user, text) => {
-  await user.click(requestBox());
-  await user.paste(text);
-  await user.click(routeButton());
-};
+beforeEach(() => {
+  wideScreen();
+});
 
 afterEach(() => {
-  mockSandbox.override = null;
+  window.matchMedia = ORIGINAL_MATCH_MEDIA;
 });
 
 describe("Page outline", () => {
   it("has exactly one h1", () => {
     // Arrange
-    const ui = <Main />;
+    const entry = WHOLE_PAGE;
 
     // Act
-    render(ui);
+    drawPage(entry);
 
     // Assert
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -95,7 +100,7 @@ describe("Page outline", () => {
 
   it("never skips a heading level going down the page", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const levels = screen.getAllByRole("heading").map(levelOf);
@@ -105,45 +110,61 @@ describe("Page outline", () => {
 
     // Assert
     expect(levels[0]).toBe(1);
-    expect(levels.length).toBeGreaterThan(REGION_NAMES.length);
+    expect(levels.length).toBeGreaterThan(REGION_NAMES.length + PROJECTS.length);
     expect(skips).toEqual([]);
   });
 
-  it("has exactly five labelled regions, one per section", () => {
+  it("has exactly six labelled regions, one per section", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const regions = screen.getAllByRole("region");
 
     // Assert
-    expect(regions).toHaveLength(5);
+    expect(regions).toHaveLength(REGION_NAMES.length);
     regions.forEach((region, index) => expect(region).toHaveAccessibleName(REGION_NAMES[index]));
   });
 
-  it("gives every element id once, the chart that the hero and its card both draw included", () => {
-    // The hero panel draws the chart of the project in hand and that project's
-    // card draws the same chart, so each drawing's arrowhead takes an id of its
-    // own. A repeated id fails WCAG 2.1 SC 4.1.1 (Parsing).
+  it("gives every element id once, though one project's card and chart are drawn in more than one place", () => {
+    // The hero, the selected work and the index can all draw the same
+    // project, so each card's link and each chart's arrowhead takes an id of
+    // its own. A repeated id fails WCAG 2.1 SC 4.1.1 (Parsing).
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const ids = pageIds();
     const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
     const arrowheads = ids.filter((id) => id.startsWith("plate-head-"));
+    const cardLinks = ids.filter((id) => id.startsWith("card-"));
 
     // Assert
-    expect(ids.length).toBeGreaterThan(PROJECTS.length);
+    expect(cardLinks.length).toBeGreaterThan(PROJECTS.length);
     expect(arrowheads.length).toBeGreaterThan(PROJECTS.length);
     expect(duplicates).toEqual([]);
+  });
+
+  it.each(MODES)("draws the same outline in the %s theme", (mode) => {
+    // Arrange
+    const entry = WHOLE_PAGE;
+
+    // Act
+    drawPage(entry, mode);
+
+    const regions = screen.getAllByRole("region");
+
+    // Assert
+    expect(regions).toHaveLength(REGION_NAMES.length);
+    regions.forEach((region, index) => expect(region).toHaveAccessibleName(REGION_NAMES[index]));
+    expect(allLinks().length).toBeGreaterThan(PROJECTS.length);
   });
 });
 
 describe("Page links", () => {
   it("only links to the allowed addresses, with no javascript: link and no bare #", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const hrefs = allLinks().map(hrefOf);
@@ -152,16 +173,28 @@ describe("Page links", () => {
     const placeholders = hrefs.filter((href) => href.trim() === "#" || href.trim() === "");
 
     // Assert
-    expect(REPO_URLS.every((url) => url.startsWith(`${GITHUB_URL}/`))).toBe(true);
     expect(hrefs.length).toBeGreaterThan(20);
     expect(unexpected).toEqual([]);
     expect(scripted).toEqual([]);
     expect(placeholders).toEqual([]);
   });
 
+  it("links every project's own page at least once", () => {
+    // Arrange
+    drawPage();
+
+    // Act
+    const hrefs = new Set(allLinks().map(hrefOf));
+    const missing = WORK_HREFS.filter((href) => !hrefs.has(href));
+
+    // Assert
+    expect(WORK_HREFS).toHaveLength(PROJECTS.length);
+    expect(missing).toEqual([]);
+  });
+
   it("opens every new-tab link with noopener and noreferrer", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const newTab = allLinks().filter((link) => link.getAttribute("target") === "_blank");
@@ -174,36 +207,51 @@ describe("Page links", () => {
     expect(unsafe).toEqual([]);
   });
 
+  it("opens no card in a new tab: a project's page is part of this site", () => {
+    // Arrange
+    drawPage();
+
+    // Act
+    const cards = allLinks().filter((link) => link.id.startsWith("card-"));
+    const elsewhere = cards.filter((link) => link.hasAttribute("target"));
+
+    // Assert
+    expect(cards.length).toBeGreaterThan(PROJECTS.length);
+    expect(elsewhere).toEqual([]);
+  });
+
   it("lands every in-page link on an element the page has", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const ids = new Set(pageIds());
-    const dangling = allLinks()
+    const inPage = allLinks()
       .map(hrefOf)
-      .filter((href) => href.startsWith("#") && !ids.has(href.slice(1)));
+      .filter((href) => href.startsWith("#"));
+    const dangling = inPage.filter((href) => !ids.has(href.slice(1)));
 
     // Assert
+    expect(inPage.length).toBeGreaterThan(0);
     expect(dangling).toEqual([]);
   });
 
   it("says of every link that opens a new tab that it does, at the end of its words", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const newTab = allLinks().filter((link) => link.getAttribute("target") === "_blank");
     const silent = newTab.map(wordsOf).filter((words) => !/, opens in a new tab$/.test(words));
 
     // Assert
-    expect(newTab.length).toBeGreaterThan(OPEN.length);
+    expect(newTab.length).toBeGreaterThan(0);
     expect(silent).toEqual([]);
   });
 
   it("links the phone number as written, to the same number with no spaces, in the same tab", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
     const phone = screen.getByRole("link", { name: PHONE });
@@ -214,13 +262,25 @@ describe("Page links", () => {
     expect(phone).toHaveAttribute("href", PHONE_URL);
     expect(phone).not.toHaveAttribute("target");
   });
+
+  it("names every link and every button in words", () => {
+    // Arrange
+    drawPage();
+
+    // Act
+    const controls = [...allLinks(), ...screen.getAllByRole("button")];
+    const unnamed = controls.filter((control) => wordsOf(control).length === 0);
+
+    // Assert
+    expect(unnamed).toEqual([]);
+  });
 });
 
 describe("Page background motion", () => {
   it("has one control that pauses and plays every moving background", async () => {
     // Arrange
     const user = userEvent.setup();
-    render(<Main />);
+    drawPage();
     const controls = screen.getAllByRole("button", { name: /background motion$/ });
 
     // Act
@@ -231,131 +291,49 @@ describe("Page background motion", () => {
     expect(screen.getByRole("button", { name: "Play background motion" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause background motion" })).not.toBeInTheDocument();
   });
-});
 
-describe("The orchestrator's graph", () => {
-  it("says in words that it scrolls sideways, for the narrow screen where it does", () => {
+  it("keeps that control in the hero, with the heading it sits under", () => {
     // Arrange
-    render(<Main />);
+    drawPage();
 
     // Act
-    const graph = within(orchestrator()).getByRole("group", { name: /^Routing graph\./ });
+    const [hero] = childrenOf(screen.getByRole("main"));
 
     // Assert
-    expect(graph).toHaveAttribute("tabindex", "0");
-    expect(within(orchestrator()).getByText("Scroll sideways to see the whole graph.")).toBeInTheDocument();
-  });
-});
-
-describe("When the sandbox fails", () => {
-  let consoleError;
-
-  beforeEach(() => {
-    // The boundary logs the error for the developer; React logs it too.
-    consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    consoleError.mockRestore();
-  });
-
-  it("still shows the page's heading and says, in words, that the sandbox could not start", () => {
-    // Arrange
-    mockSandbox.override = <Thrower />;
-
-    // Act
-    render(<Main />);
-
-    // Assert
-    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(/Pravy Chittem/);
-    const sandbox = screen.getByRole("region", { name: "The orchestrator" });
-    expect(within(sandbox).getByRole("status")).toHaveTextContent(SANDBOX_DOWN);
-    expect(screen.getByText(SANDBOX_DOWN)).toBeInTheDocument();
-    expect(screen.queryByText(SANDBOX_ERROR)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("region")).toHaveLength(5);
-    expect(consoleError).toHaveBeenCalledWith("A section failed to render", expect.any(Error), expect.anything());
+    expect(within(hero).getByRole("button", { name: "Pause background motion" })).toBeInTheDocument();
+    expect(within(hero).getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });
 
-describe("The orchestrator's request box treats hostile text as text", () => {
-  let alertSpy;
-
-  beforeEach(() => {
-    alertSpy = jest.spyOn(window, "alert").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    alertSpy.mockRestore();
-  });
-
-  it("creates no image from an img tag with an onerror handler, and still routes it", async () => {
+describe("The owner's wording, across the page", () => {
+  it("shows the Marketing Operations card and no internal name, in text or in an attribute", () => {
     // Arrange
-    const user = userEvent.setup();
-    const hostile = "<img src=x onerror=alert(1)>";
-    render(<Main />);
-    const imagesBefore = screen.queryAllByRole("img", { hidden: true }).length;
-    expect(within(orchestrator()).getByText(/intent classified: retrieval/)).toBeInTheDocument();
+    const view = drawPage();
 
     // Act
-    await routeRequest(user, hostile);
-
-    // Assert: the text holds, "onerror" read as the word "error", and no img exists
-    expect(requestBox()).toHaveValue(hostile);
-    expect(within(orchestrator()).getByText(/intent classified: code/)).toBeInTheDocument();
-    expect(document.images).toHaveLength(0);
-    expect(screen.queryAllByRole("img", { hidden: true })).toHaveLength(imagesBefore);
-    expect(alertSpy).not.toHaveBeenCalled();
-  });
-
-  it("creates no script element from a script tag, and still routes it", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    const hostile = "<script>alert(1)</script>";
-    render(<Main />);
-    await user.click(within(orchestrator()).getByRole("button", { name: "What is our Q3 revenue?" }));
-    expect(within(orchestrator()).getByText(/intent classified: analytics/)).toBeInTheDocument();
-
-    // Act
-    await routeRequest(user, hostile);
-
-    // Assert: routed as a plain request, and no element holds the script's body
-    expect(requestBox()).toHaveValue(hostile);
-    expect(within(orchestrator()).getByText(/intent classified: retrieval/)).toBeInTheDocument();
-    expect(screen.queryByText("alert(1)", { ignore: false })).not.toBeInTheDocument();
-    expect(alertSpy).not.toHaveBeenCalled();
-  });
-
-  it("routes a 10,000-character request without crashing", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    const intentWord = "revenue";
-    const long = "x".repeat(LONG_REQUEST_LENGTH - intentWord.length) + intentWord;
-    render(<Main />);
-
-    // Act
-    await routeRequest(user, long);
+    const said = everythingSaid(view.container);
+    const found = INTERNAL_NAMES.flatMap((name) => said.filter((text) => name.test(text)));
 
     // Assert
-    expect(long).toHaveLength(LONG_REQUEST_LENGTH);
-    expect(requestBox()).toHaveValue(long);
-    expect(within(orchestrator()).getByText(/intent classified: analytics/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3, name: "Marketing Operations" }).length).toBeGreaterThan(0);
+    expect(INTERNAL_NAMES.length).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+    const chartNames = screen.getAllByRole("img", { hidden: true }).map((image) => image.getAttribute("aria-label") ?? "");
+    expect(chartNames.filter((label) => INTERNAL_NAMES.some((name) => name.test(label)))).toEqual([]);
   });
 
-  it("starts no run for a request of spaces alone", async () => {
+  it("writes no em dash, no en dash and no dot between facts", () => {
     // Arrange
-    const user = userEvent.setup();
-    render(<Main />);
-    const revenue = within(orchestrator()).getByRole("button", { name: "What is our Q3 revenue?" });
-    await user.click(revenue);
-    expect(within(orchestrator()).getByText(/intent classified: analytics/)).toBeInTheDocument();
+    const view = drawPage();
 
-    // Act: a run would reset the trace to the default retrieval route
-    await routeRequest(user, "     ");
+    // Act
+    const said = everythingSaid(view.container);
+    const dashed = said.filter((text) => DASHES.test(text));
+    const dotted = said.filter((text) => text.includes(MIDDLE_DOT));
 
     // Assert
-    expect(within(orchestrator()).getByText(/intent classified: analytics/)).toBeInTheDocument();
-    expect(within(orchestrator()).queryByText(/intent classified: retrieval/)).not.toBeInTheDocument();
-    expect(revenue).toHaveAttribute("aria-pressed", "true");
+    expect(said.length).toBeGreaterThan(PROJECTS.length);
+    expect(dashed).toEqual([]);
+    expect(dotted).toEqual([]);
   });
 });

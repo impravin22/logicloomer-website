@@ -1,31 +1,27 @@
 import React from "react";
 import styled from "styled-components";
-import { Block, Shell, Primary, Ghost, role, NewTab } from "./_dossier";
-import { CV_URL, EMAIL, GITHUB_URL, MAP_URL } from "./site";
-import { PROJECTS } from "./projects/data";
+import { Shell, Grid, Ghost, role } from "./_dossier";
+import { Primary } from "./ui/layout";
+import { EMAIL } from "./site";
 import { useMotion } from "./motion";
-import Systems from "./hero/Systems";
 import ThreadField from "./ThreadField";
+import ProjectCard from "./projects/ProjectCard";
+import { NEWEST, bySlug } from "./projects/projects";
+import { WORK_ID } from "../navigation/routes";
 
-// How many of the newest systems the hero lists.
-const LISTED = 5;
+const NEWEST_PROJECT = bySlug(NEWEST);
 
 // The first screen: the page's one sentence over a field of moving threads
-// (logic loomer), the one action, and the newest systems on a glass panel
-// with the chart of the one in hand. It runs up under the nav, so the threads
-// are not cut off by it. No photograph, no figures.
+// (logic loomer), its two actions, and the newest system as a card that
+// opens. It runs up under the nav, so the threads are not cut off by it, and
+// it is no taller than its words and the card: the heading, the sentence and
+// the first action are all on a laptop's first screen.
 const Intro = styled.header`
   position: relative;
   isolation: isolate;
   overflow: hidden;
   margin-top: calc(-1 * ${(p) => p.theme.layout.nav});
   padding-block: calc(${(p) => p.theme.layout.nav} + ${(p) => p.theme.space.xl}) ${(p) => p.theme.space["2xl"]};
-
-  @media (min-width: ${(p) => p.theme.bp.stage}) {
-    display: grid;
-    align-content: center;
-    min-height: 100dvh;
-  }
 `;
 
 // The threads fill the screen behind everything, and are held back where the
@@ -47,102 +43,61 @@ const Backdrop = styled.div`
   mask-composite: intersect;
 `;
 
-const Stage = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+// The words on seven columns and the card on five, centred on each other,
+// from the stage up; one column below it, the words first.
+const Stage = styled(Grid)`
   row-gap: ${(p) => p.theme.space.xl};
+  align-items: center;
 
-  @media (min-width: ${(p) => p.theme.bp.stage}) {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: ${(p) => p.theme.layout.gap};
-    align-items: end;
-
-    > .say {
-      grid-column: 1 / span 12;
-    }
-    > .do {
-      grid-column: 1 / span 6;
-    }
-    > .work {
-      grid-column: 7 / -1;
-    }
+  > .say,
+  > .newest {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
-`;
-
-// The page's heading: who is speaking, in one line of small capitals, and
-// then the sentence. Both are the heading, so a screen reader hears the name
-// with the claim.
-const Heading = styled.h1`
-  /* the project's normalize sheet gives an h1 a margin and a size of its own */
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-
-  .who {
-    ${role("label")}
+  h1 {
+    ${role("display")}
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  > .newest {
+    margin: 0;
+  }
+  .lead {
+    ${role("lead")}
+    color: ${(p) => p.theme.stone};
+    max-width: 34ch;
+    margin-top: ${(p) => p.theme.space.lg};
+  }
+  .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: ${(p) => p.theme.space["2xs"]} ${(p) => p.theme.space.lg};
-    color: ${(p) => p.theme.stone2};
-    text-transform: uppercase;
-  }
-  .who .name {
-    color: ${(p) => p.theme.ink};
-  }
-  .sentence {
-    ${role("display")}
-    display: block;
-    margin-top: ${(p) => p.theme.space.md};
+    gap: ${(p) => p.theme.space.sm};
+    margin-top: ${(p) => p.theme.space.lg};
   }
 
-  /* from the stage up the sentence is two lines, broken where it turns */
   @media (min-width: ${(p) => p.theme.bp.stage}) {
-    .sentence .line {
-      display: block;
+    > .say {
+      grid-column: 1 / span 7;
+    }
+    > .newest {
+      grid-column: 8 / -1;
     }
   }
-`;
-
-const Lead = styled.p`
-  ${role("lead")}
-  color: ${(p) => p.theme.stone};
-  max-width: 34ch;
-`;
-
-const Actions = styled.div`
-  margin-top: ${(p) => p.theme.space.lg};
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${(p) => p.theme.space.sm};
-`;
-
-const Foot = styled.div`
-  margin-top: ${(p) => p.theme.space.md};
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 ${(p) => p.theme.space.lg};
-`;
-
-const Status = styled.p`
-  ${role("label")}
-  color: ${(p) => p.theme.stone2};
-  text-transform: uppercase;
 `;
 
 // Stops and starts the threads. Motion that starts by itself and keeps going
 // must come with a way to stop it. It is left out where nothing moves.
 const MotionToggle = styled.button`
-  ${role("label")}
+  ${role("small")}
   display: inline-flex;
   align-items: center;
   min-height: ${(p) => p.theme.layout.control};
+  margin-top: ${(p) => p.theme.space.sm};
   padding: 0;
   border: 0;
   background: none;
   color: ${(p) => p.theme.stone2};
-  text-transform: uppercase;
   text-decoration: underline;
   text-underline-offset: 0.3em;
   cursor: pointer;
@@ -151,119 +106,53 @@ const MotionToggle = styled.button`
   &:hover {
     color: ${(p) => p.theme.ink};
   }
-`;
-
-// Who is speaking, set as a statement across ten of the twelve columns.
-const Sub = styled.p`
-  ${role("statement")}
-
-  b {
-    font-weight: inherit;
+  &:active {
     color: ${(p) => p.theme.accent};
   }
-
-  @media (min-width: ${(p) => p.theme.bp.stage}) {
-    max-width: calc(100% * 10 / 12);
-  }
 `;
-
-// The way on from this page: the same years, drawn as a map.
-const Onward = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${(p) => p.theme.space.sm} ${(p) => p.theme.space.md};
-  margin-top: ${(p) => p.theme.space.lg};
-
-  p {
-    ${role("small")}
-    max-width: 36ch;
-    color: ${(p) => p.theme.stone2};
-  }
-`;
-
-// The one action, and the two quieter ones beside it.
-const HeroActions = () => (
-  <Actions>
-    <Primary className="primary" href={`mailto:${EMAIL}`}>
-      Email {EMAIL}
-    </Primary>
-    <Ghost href={CV_URL} target="_blank" rel="noreferrer noopener">
-      Read the CV
-      <NewTab />
-    </Ghost>
-    <Ghost href={GITHUB_URL} target="_blank" rel="noreferrer noopener">
-      GitHub
-      <NewTab />
-    </Ghost>
-  </Actions>
-);
 
 /**
- * The first screen: the page's one sentence over the threads, the one
- * action and the newest systems; then who is speaking, and the way on to the
- * map.
+ * The first screen: the page's heading, one sentence, the two actions, the
+ * control that stops the background, and the newest system as a real card.
  *
- * @param {{projects: Array<object>}} props Defaults to the page's own notes,
- *     of which the newest few are listed.
+ * The heading can hold focus without being a tab stop, so the layout can
+ * send a reader there on arrival.
+ *
+ * @param {{newest: ?object}} props Defaults to the project the data names as
+ *     newest; with none, the card is left out.
  * @returns {React.ReactElement}
  */
-const Hero = ({ projects = PROJECTS }) => {
+const Hero = ({ newest = NEWEST_PROJECT }) => {
   const { paused, toggle } = useMotion();
-  const listed = projects.slice(0, LISTED);
 
   return (
-    <>
-      <Intro id="top">
-        <Backdrop aria-hidden="true">
-          <ThreadField />
-        </Backdrop>
-        <Shell>
-          <Stage>
-            <div className="say">
-              <Heading>
-                <span className="who">
-                  <span className="name">Pravy Chittem</span> <span>AI forward deployment lead</span>{" "}
-                  <span>Taipei, Taiwan</span>
-                </span>{" "}
-                <span className="sentence">
-                  <span className="line">I build production AI</span>{" "}
-                  <span className="line">end to end.</span>
-                </span>
-              </Heading>
+    <Intro id="top">
+      <Backdrop aria-hidden="true">
+        <ThreadField />
+      </Backdrop>
+      <Shell>
+        <Stage>
+          <div className="say">
+            <h1 tabIndex={-1}>I build production AI end to end.</h1>
+            <p className="lead">Model selection, orchestration, security, and the UI it all lands in.</p>
+            <div className="actions">
+              <Primary href={`#${WORK_ID}`}>See the work</Primary>
+              <Ghost href={`mailto:${EMAIL}`}>Email me</Ghost>
             </div>
-            <div className="do">
-              <Lead>Model selection, orchestration, security, and the UI it all lands in.</Lead>
-              <HeroActions />
-              <Foot>
-                <Status>Open to building the next one</Status>
-                {toggle ? (
-                  <MotionToggle type="button" onClick={toggle}>
-                    {paused ? "Play background motion" : "Pause background motion"}
-                  </MotionToggle>
-                ) : null}
-              </Foot>
-            </div>
-            <div className="work">
-              <Systems projects={listed} />
-            </div>
-          </Stage>
-        </Shell>
-      </Intro>
-      <Block as="div" $gap="s">
-        <Shell>
-          <Sub>
-            Now I lead a forward-deployed AI pod: we sit with a team, find where the work stalls,
-            and ship the fix into their day. Before that I was sole architect of an enterprise AI
-            platform <b>1,300+ people</b> use every day.
-          </Sub>
-          <Onward>
-            <Ghost href={MAP_URL}>See the graphical route</Ghost>
-            <p>Eight checkpoints from 2018 to 2026, on a map you can walk.</p>
-          </Onward>
-        </Shell>
-      </Block>
-    </>
+            {toggle ? (
+              <MotionToggle type="button" onClick={toggle}>
+                {paused ? "Play background motion" : "Pause background motion"}
+              </MotionToggle>
+            ) : null}
+          </div>
+          {newest ? (
+            <figure className="newest" aria-label="The newest system">
+              <ProjectCard as="article" heading="h2" project={newest} place="hero" />
+            </figure>
+          ) : null}
+        </Stage>
+      </Shell>
+    </Intro>
   );
 };
 

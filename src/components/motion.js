@@ -1,10 +1,17 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 
-// Whether the reader has asked their system for less motion, read once.
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const LESS_MOTION = "(prefers-reduced-motion: reduce)";
+
+/**
+ * Whether the reader has asked their system for less motion. This is the one
+ * place the site asks: a change of page, a theme switch and the moving
+ * backgrounds all read it here. With no answer from the browser, the calmer
+ * way is taken.
+ *
+ * @returns {boolean}
+ */
+export const prefersLessMotion = () =>
+  typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia(LESS_MOTION).matches;
 
 const MotionContext = createContext(null);
 
@@ -18,7 +25,7 @@ const MotionContext = createContext(null);
  * @returns {React.ReactElement}
  */
 export const MotionProvider = ({ children }) => {
-  const [reduced] = useState(prefersReducedMotion);
+  const [reduced] = useState(prefersLessMotion);
   const [paused, setPaused] = useState(false);
   const toggle = useCallback(() => setPaused((was) => !was), []);
   const value = useMemo(
@@ -38,6 +45,6 @@ export const MotionProvider = ({ children }) => {
  */
 export const useMotion = () => {
   const shared = useContext(MotionContext);
-  const [reduced] = useState(prefersReducedMotion);
+  const [reduced] = useState(prefersLessMotion);
   return shared || { paused: reduced, toggle: null };
 };

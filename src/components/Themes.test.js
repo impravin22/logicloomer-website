@@ -1,14 +1,17 @@
 import fs from "fs";
 import path from "path";
-import theme from "./Themes";
+import theme, { dark, light, THEMES, THEME_KEY } from "./Themes";
 
 // The theme is the one place a colour is named. These tests pin that every key
 // the components read is defined, that each surface re-maps the full set of
-// colour keys, that the pairs the page draws meet WCAG 2.1 AA, and that no
-// component names a colour of its own.
+// colour keys, that the pairs the page draws meet WCAG 2.1 AA in the dark
+// theme and the light one, and that no component, page or navigation module
+// names a colour of its own.
 
 const COMPONENTS_DIR = __dirname;
 const GLOBAL_STYLES = path.join(__dirname, "..", "globalStyles.js");
+// The pages and the navigation helpers read the theme too.
+const PAGE_DIRS = ["pages", "navigation"].map((name) => path.join(__dirname, "..", name));
 const VENDOR_DIR = "vendor";
 const SOURCE_FILE = /\.jsx?$/;
 const TEST_FILE = /\.test\.jsx?$/;
@@ -28,6 +31,7 @@ const readSource = (file) => fs.readFileSync(file, "utf8");
 // global sheet, but not the theme itself.
 const THEME_READERS = [
   ...listSourceFiles(COMPONENTS_DIR).filter((file) => path.basename(file) !== "Themes.js"),
+  ...PAGE_DIRS.flatMap(listSourceFiles),
   GLOBAL_STYLES,
 ];
 
@@ -403,5 +407,216 @@ describe("Colours live in one place", () => {
     );
     expect(files.some((file) => file.includes(`${path.sep}${VENDOR_DIR}${path.sep}`))).toBe(false);
     expect(offenders).toEqual([]);
+  });
+
+  it("reads the shared parts, the pages and the navigation helpers as well as the sections", () => {
+    // Arrange
+    const files = THEME_READERS.map(relative);
+
+    // Act
+    const covered = ["ui", "../pages", "../navigation"].filter((folder) =>
+      files.some((file) => file.startsWith(`${folder}${path.sep}`))
+    );
+
+    // Assert
+    expect(covered).toEqual(["ui", "../pages", "../navigation"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The dark theme and the light one.
+// ---------------------------------------------------------------------------
+const THEME_NAMES = ["dark", "light"];
+const MOTION_KEYS = ["micro", "short", "long", "fade", "page"];
+// What a theme holds besides colour. A theme switch moves none of it.
+const SHARED_KEYS = ["grot", "body", "mono", "ease", "easePage", "radius", "radiusPlate", "pill", "space", "type", "layout", "gap", "bp", "dur"];
+const ROLE_KEYS = ["accentFill", "accentFillSoft", "accentEdge"];
+const LIT_EDGE = "litEdge";
+
+// Every path to a value in an object, such as "surfaces.well.paper".
+const pathsIn = (value, prefix = "") =>
+  value !== null && typeof value === "object"
+    ? Object.entries(value).flatMap(([key, inner]) => pathsIn(inner, prefix ? `${prefix}.${key}` : key))
+    : [prefix];
+
+const wellOf = (palette) => ({ ...palette, ...palette.surfaces.well });
+
+// Every pair the pages draw, from the redesign's contrast table: eighteen of
+// text and twelve of line work, edges and focus rings. Each names the tokens
+// it is drawn with, and the ratio the table records for the dark theme and
+// for the light one, cut to two places and never rounded up.
+const TEXT_PAIRS = [
+  ["type on the page", (t) => [t.ink, t.paper], 18.21, 18.21],
+  ["type on a card", (t) => [t.ink, t.card], 17.11, 19.89],
+  ["secondary text on the page", (t) => [t.stone, t.paper], 10.42, 8.7],
+  ["secondary text on a card", (t) => [t.stone, t.card], 9.79, 9.5],
+  ["labels, meta and captions on the page", (t) => [t.stone2, t.paper], 6.12, 6.05],
+  ["labels, meta and captions on a card", (t) => [t.stone2, t.card], 5.75, 6.61],
+  ["a link on the page", (t) => [t.pine, t.paper], 18.21, 18.21],
+  ["a link under a pointer", (t) => [t.pineDeep, t.paper], 15.66, 7.01],
+  ["accent text on the page", (t) => [t.accent, t.paper], 15.66, 7.01],
+  ["accent text on a card", (t) => [t.accent, t.card], 14.71, 7.65],
+  ["the label on the filled button", (t) => [t.onPine, t.accentFill], 15.66, 15.66],
+  ["the label on the filled button under a pointer", (t) => [t.onPine, t.accentFillSoft], 17.25, 17.25],
+  ["the label on a pressed filter chip", (t) => [t.paper, t.ink], 18.21, 18.21],
+  ["selected text", (t) => [t.paper, t.focus], 15.66, 7.01],
+  ["a chart node's name on its node", (t) => [wellOf(t).ink, wellOf(t).card], 15.7, 16.33],
+  ["a chart node's technology line on its node", (t) => [wellOf(t).stone, wellOf(t).card], 8.98, 7.8],
+  ["chart tier titles and edge labels on the chart ground", (t) => [wellOf(t).stone, wellOf(t).paper], 9.79, 9.5],
+  ["the deciding node's name on its fill", (t) => [wellOf(t).onPine, wellOf(t).pine], 15.66, 15.66],
+];
+const EDGE_PAIRS = [
+  ["a control's edge on the page", (t) => [t.rim, t.paper], 4.18, 4.12],
+  ["a control's edge on a card", (t) => [t.rim, t.card], 3.92, 4.5],
+  ["the focus ring on the page", (t) => [t.focus, t.paper], 15.66, 7.01],
+  ["the focus ring beside a card", (t) => [t.focus, t.card], 14.71, 7.65],
+  ["the focus ring on a chart ground", (t) => [wellOf(t).focus, wellOf(t).paper], 14.71, 7.65],
+  ["the filled button's edge on the page", (t) => [t.accentEdge, t.paper], 15.66, 7.01],
+  ["a card's lit rim and a hovered control's edge on the page", (t) => [t.accent, t.paper], 15.66, 7.01],
+  ["a pressed filter chip's fill on the page", (t) => [t.ink, t.paper], 18.21, 18.21],
+  ["icons beside labels on the page", (t) => [t.stone2, t.paper], 6.12, 6.05],
+  ["icons beside labels on a card", (t) => [t.stone2, t.card], 5.75, 6.61],
+  ["chart lines, arrows and node outlines on the chart ground", (t) => [wellOf(t).hair, wellOf(t).paper], 5.75, 6.61],
+  ["the deciding node's outline on the chart ground", (t) => [wellOf(t).litEdge, wellOf(t).paper], 5.75, 7.65],
+];
+
+const RECORDED = { dark: 2, light: 3 };
+const cutToTwoPlaces = (ratio) => Math.floor(ratio * 100) / 100;
+const casesFor = (pairs) =>
+  THEME_NAMES.flatMap((name) => pairs.map((pair) => [name, pair[0], pair[1], pair[RECORDED[name]]]));
+
+describe("Dark and light themes", () => {
+  it("offers the two themes by name, with dark the default, and names where the choice is kept", () => {
+    // Arrange
+    const names = Object.keys(THEMES);
+
+    // Act
+    const offered = { dark: THEMES.dark, light: THEMES.light };
+
+    // Assert
+    expect(names).toEqual(THEME_NAMES);
+    expect(offered).toEqual({ dark, light });
+    expect(theme).toBe(dark);
+    expect(dark.mode).toBe("dark");
+    expect(light.mode).toBe("light");
+    expect(THEME_KEY).toBe("theme");
+  });
+
+  it("gives the light theme every key the dark theme has, so a component re-themes without a second set of styles", () => {
+    // Arrange
+    const darkPaths = pathsIn(dark).sort();
+
+    // Act
+    const lightPaths = pathsIn(light).sort();
+
+    // Assert
+    expect(darkPaths.length).toBeGreaterThan(100);
+    expect(lightPaths).toEqual(darkPaths);
+  });
+
+  it.each(THEME_NAMES)("defines every colour, role and surface key of the %s theme as a six-digit hex value", (name) => {
+    // Arrange
+    const palette = THEMES[name];
+
+    // Act
+    const badColours = [...COLOUR_KEYS, ...ROLE_KEYS].filter((key) => !HEX_COLOUR.test(String(palette[key])));
+    const badSurfaces = SURFACE_NAMES.flatMap((surface) =>
+      [...SURFACE_KEYS, LIT_EDGE]
+        .filter((key) => !HEX_COLOUR.test(String(palette.surfaces[surface][key])))
+        .map((key) => `${surface}.${key}`)
+    );
+
+    // Assert
+    expect(badColours).toEqual([]);
+    expect(badSurfaces).toEqual([]);
+  });
+
+  it("changes colour alone between the themes: type, space, layout and motion are the same objects", () => {
+    // Arrange
+    const keys = SHARED_KEYS;
+
+    // Act
+    const moved = keys.filter((key) => light[key] !== dark[key]);
+
+    // Assert
+    expect(moved).toEqual([]);
+  });
+
+  it.each(THEME_NAMES)("carries the page-change motion on the %s theme, and keeps every duration it had", (name) => {
+    // Arrange
+    const palette = THEMES[name];
+
+    // Act
+    const missing = MOTION_KEYS.filter((key) => !/^\d+ms$/.test(String(palette.dur[key])));
+
+    // Assert
+    expect(missing).toEqual([]);
+    expect(palette.dur).toEqual({ micro: "120ms", short: "220ms", long: "420ms", fade: "360ms", page: "700ms" });
+    expect(palette.easePage).toBe("cubic-bezier(0.65, 0, 0.35, 1)");
+    expect(palette.ease).toBe("cubic-bezier(0.16, 1, 0.3, 1)");
+  });
+
+  it("names the accent's three jobs in the dark theme with the one accent value", () => {
+    // Arrange
+    const { accent, accentSoft, surfaces } = dark;
+
+    // Act
+    const roles = { fill: dark.accentFill, fillSoft: dark.accentFillSoft, edge: dark.accentEdge };
+
+    // Assert
+    expect(roles).toEqual({ fill: accent, fillSoft: accentSoft, edge: accent });
+    SURFACE_NAMES.forEach((surface) => expect(surfaces[surface].litEdge).toBe(surfaces[surface].hair));
+  });
+
+  it("keeps the lime as a fill only in the light theme, with a darker green for text, edges and rings", () => {
+    // Arrange
+    const { accent, accentFill, accentEdge, focus, mark, surfaces } = light;
+
+    // Act
+    const drawnWithTheDarkerGreen = [accentEdge, focus, mark, surfaces.well.litEdge, surfaces.field.litEdge, surfaces.well.focus];
+
+    // Assert
+    expect(accentFill).toBe(dark.accentFill);
+    expect(accentFill).not.toBe(accent);
+    expect(light.accentFillSoft).toBe(dark.accentFillSoft);
+    drawnWithTheDarkerGreen.forEach((value) => expect(value).toBe(accent));
+    SURFACE_NAMES.forEach((surface) => expect(surfaces[surface].pine).toBe(accentFill));
+    expect(light.paper).toBe(dark.ink);
+    expect(light.ink).toBe(dark.paper);
+  });
+
+  it("checks the thirty pairs of the contrast table: eighteen of text, twelve of line work", () => {
+    // Arrange
+    const names = [...TEXT_PAIRS, ...EDGE_PAIRS].map(([name]) => name);
+
+    // Act
+    const counts = { text: TEXT_PAIRS.length, edges: EDGE_PAIRS.length, distinct: new Set(names).size };
+
+    // Assert
+    expect(counts).toEqual({ text: 18, edges: 12, distinct: 30 });
+  });
+
+  it.each(casesFor(TEXT_PAIRS))("%s theme: sets %s at 4.5:1 or more", (name, what, pairOf, recorded) => {
+    // Arrange
+    const [foreground, ground] = pairOf(THEMES[name]);
+
+    // Act
+    const ratio = contrastRatio(foreground, ground);
+
+    // Assert
+    expect(ratio).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(cutToTwoPlaces(ratio)).toBe(recorded);
+  });
+
+  it.each(casesFor(EDGE_PAIRS))("%s theme: draws %s at 3:1 or more", (name, what, pairOf, recorded) => {
+    // Arrange
+    const [foreground, ground] = pairOf(THEMES[name]);
+
+    // Act
+    const ratio = contrastRatio(foreground, ground);
+
+    // Assert
+    expect(ratio).toBeGreaterThanOrEqual(AA_NON_TEXT);
+    expect(cutToTwoPlaces(ratio)).toBe(recorded);
   });
 });

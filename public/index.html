@@ -37,10 +37,57 @@
       work correctly both with client-side routing and a non-root public URL.
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
+    <!--
+      What a shared link shows, and the address a search engine files the page
+      under. These are the home page's. The build writes a copy of this file
+      for every other page (scripts/assemble-site.js), each with its own
+      title, description, og: values and canonical address in these tags.
+    -->
+    <link rel="canonical" href="https://impravin22.github.io/logicloomer-website/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Pravy, AI Forward Deployment Lead" />
+    <meta
+      property="og:description"
+      content="Pravy Chittem, AI forward deployment lead in Taipei. I sit with teams, find where work stalls, and ship production AI end to end: model selection, orchestration, security, and the UI it lands in. Previously sole architect of an enterprise AI platform 1,300+ people use every day."
+    />
+    <meta property="og:url" content="https://impravin22.github.io/logicloomer-website/" />
+
+    <!--
+      The theme, set before anything is drawn, so the page never flashes the
+      wrong one. Dark unless the reader chose light, on every address; the
+      device's own setting is not read. The stored value is the browser's to
+      write, so only the one word "light" is acted on, and a browser that
+      will not let storage be read is dark. With scripting off there is no
+      attribute, and the page is dark.
+
+      The key is THEME_KEY and the two grounds are the paper tokens of the
+      dark and light themes (src/components/Themes.js). This file is outside
+      the bundle, so it holds them as text: src/theme/premount.test.js fails
+      if either drifts from the theme. The colour scheme makes the browser
+      draw its own text, controls and scrollbars to suit the ground.
+    -->
+    <script>
+      (function () {
+        var theme = "dark";
+        try {
+          if (window.localStorage.getItem("theme") === "light") theme = "light";
+        } catch (error) {
+          theme = "dark";
+        }
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <style>
+      html { background: #09090B; color-scheme: dark; }
+      html[data-theme="light"] { background: #F5F5F2; color-scheme: light; }
+    </style>
     <title>Pravy, AI Forward Deployment Lead</title>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>
+      This site needs JavaScript to draw its pages. The CV is a PDF that opens without it:
+      <a href="%PUBLIC_URL%/Pravy_CV.pdf">read the CV</a>.
+    </noscript>
     <div id="root"></div>
     <!--
       This HTML file is a template.
