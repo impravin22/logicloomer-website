@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "styled-components";
 import theme from "./Themes";
-import { MotionProvider, useMotion } from "./motion";
+import { MotionProvider, prefersLessMotion, useMotion } from "./motion";
 import ThreadField from "./ThreadField";
 
 // The page's background motion: one shared answer to "is it paused?", the
@@ -112,6 +112,74 @@ describe("MotionProvider", () => {
   });
 });
 
+describe("prefersLessMotion", () => {
+  it("is false for a reader who has asked for nothing", () => {
+    // Arrange
+    const ask = prefersLessMotion;
+
+    // Act
+    const answer = ask();
+
+    // Assert
+    expect(answer).toBe(false);
+  });
+
+  it("is true for a reader who asked their system for less motion", () => {
+    // Arrange
+    askForLessMotion();
+
+    // Act
+    const answer = prefersLessMotion();
+
+    // Assert
+    expect(answer).toBe(true);
+  });
+
+  it("asks the browser the one question, in the words a style sheet asks it", () => {
+    // Arrange
+    const asked = [];
+    window.matchMedia = (query) => {
+      asked.push(query);
+      return ORIGINAL_MATCH_MEDIA(query);
+    };
+
+    // Act
+    prefersLessMotion();
+
+    // Assert
+    expect(asked).toEqual([REDUCE_QUERY]);
+  });
+
+  it("takes the calmer way where the browser cannot answer", () => {
+    // Arrange
+    window.matchMedia = undefined;
+
+    // Act
+    const answer = prefersLessMotion();
+
+    // Assert
+    expect(answer).toBe(true);
+  });
+});
+
+describe("where the browser cannot say what motion the reader wants", () => {
+  it("holds the page's backgrounds still, with nothing to flip", () => {
+    // Arrange
+    window.matchMedia = undefined;
+
+    // Act
+    render(
+      <MotionProvider>
+        <Probe />
+      </MotionProvider>
+    );
+
+    // Assert
+    expect(states()).toEqual(["paused"]);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
 describe("useMotion outside a provider", () => {
   it("is moving, with nothing to flip", () => {
     // Arrange
@@ -155,28 +223,12 @@ describe("ThreadField", () => {
     expect(givenToThreads()).toMatchObject({
       color: theme.ink,
       accentColor: theme.accent,
-      opacity: 1,
       paused: false,
       enableMouseInteraction: true,
     });
     expect(givenToThreads().parting).toBeGreaterThan(0);
-  });
-
-  it("draws a quiet field fainter, and deaf to the pointer, but still moving", () => {
-    // Arrange
-    const ui = (
-      <MotionProvider>
-        <ThreadField quiet />
-      </MotionProvider>
-    );
-
-    // Act
-    inTheme(ui);
-
-    // Assert
-    expect(givenToThreads()).toMatchObject({ paused: false, enableMouseInteraction: false, parting: 0 });
-    expect(givenToThreads().opacity).toBeGreaterThan(0);
-    expect(givenToThreads().opacity).toBeLessThan(1);
+    // drawn at full strength, which is the drawing's own default
+    expect(givenToThreads()).not.toHaveProperty("opacity");
   });
 
   it("stops, and stops answering the pointer, when the page's motion is paused", async () => {
@@ -209,7 +261,7 @@ describe("ThreadField", () => {
       <MotionProvider>
         <Probe />
         <ThreadField />
-        <ThreadField quiet />
+        <ThreadField />
       </MotionProvider>
     );
     mockThreads.calls.length = 0;

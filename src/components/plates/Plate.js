@@ -84,9 +84,12 @@ const Drawing = styled.svg`
     font-weight: 500;
     fill: ${(p) => p.theme.ink};
   }
-  /* The lit node is filled, so it reads without colour too. */
+  /* The lit node is filled, so it reads without colour too. Its outline is
+     the theme's own: the chart's line colour on a dark ground, the darker
+     green on a pale one, where the fill alone has no edge. */
   .lit .shape {
     fill: ${(p) => p.theme.pine};
+    stroke: ${(p) => p.theme.surfaces.well.litEdge};
     stroke-dasharray: none;
   }
   .lit .lid {
@@ -252,5 +255,3 @@ export const Plate = React.memo((props) => (
   </ErrorBoundary>
 ));
 Plate.displayName = "Plate";
-
-export default Plate;

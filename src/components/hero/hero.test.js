@@ -1,40 +1,47 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider } from "styled-components";
-import theme from "../Themes";
+import { THEMES } from "../Themes";
 import Hero from "../Hero";
-import Systems from "./Systems";
 import { MotionProvider } from "../motion";
-import { PROJECTS } from "../projects/data";
+import { NEWEST, bySlug } from "../projects/projects";
 import { PLATES } from "../plates/specs";
-import { CV_URL, EMAIL, GITHUB_URL, MAP_URL } from "../site";
+import { EMAIL } from "../site";
+import { BASENAME, workPath } from "../../navigation/routes";
+import { childrenOf, elementsIn, focused } from "../../domTestKit";
 
-// The first screen: the page's one heading, its actions, the control that
-// stops the moving background, and the newest systems with the chart of the
-// one in hand. The chart sits in an aria-hidden panel (the note the link goes
-// to draws the same chart), so it is queried with `hidden: true`.
+// The first screen: the page's one heading, one sentence, two actions, the
+// control that stops the moving background, and the newest system as a card
+// that opens its page.
 
-const LISTED = 5;
+const SENTENCE = "I build production AI end to end.";
+const LEAD = "Model selection, orchestration, security, and the UI it all lands in.";
 const MAX_TABS = 20;
-const IN_HAND = "data-in-hand";
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
 const ORIGINAL_MATCH_MEDIA = window.matchMedia;
+const MODES = ["dark", "light"];
 
-const inTheme = (ui) => <ThemeProvider theme={theme}>{ui}</ThemeProvider>;
-const withTheme = (ui) => render(inTheme(ui));
-const withMotion = (ui) => render(inTheme(<MotionProvider>{ui}</MotionProvider>));
+const Probe = () => <span data-testid="address" data-path={useLocation().pathname} />;
 
-const newestList = () => screen.getByRole("list", { name: "Newest systems" });
-const listLinks = () => within(newestList()).getAllByRole("link");
-const linksInHand = () => listLinks().filter((link) => link.getAttribute(IN_HAND) === "true");
-const chartLabelOf = (project) => PLATES[project.sketch].label;
-const shownCharts = () => screen.queryAllByRole("img", { hidden: true });
-const relTokens = (link) => (link.getAttribute("rel") ?? "").split(/\s+/);
+const inPage = (ui, mode = "dark") => (
+  <MemoryRouter>
+    <ThemeProvider theme={THEMES[mode]}>
+      {ui}
+      <Probe />
+    </ThemeProvider>
+  </MemoryRouter>
+);
+const draw = (ui, mode) => render(inPage(ui, mode));
+const drawWithMotion = (ui) => render(inPage(<MotionProvider>{ui}</MotionProvider>));
+
+const newest = bySlug(NEWEST);
+const newestFigure = () => screen.getByRole("figure", { name: "The newest system" });
 const motionControl = () => screen.queryByRole("button", { name: /background motion$/ });
-// A link that opens a new tab says so after its name, for screen readers. The
-// name computation used in tests may put a space before the hidden words.
-const inNewTab = (name) => new RegExp(`^${name}\\s?, opens in a new tab$`);
+// Whether one element comes before another in the page.
+const isBefore = (first, second) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 // Answers the reduced-motion question as a reader's system would.
 const askForLessMotion = () => {
@@ -48,32 +55,41 @@ const tabTo = async (user, target) => {
   }
 };
 
-// Small stand-in notes, newest first, each with a chart unless stated.
-const NOTES = [
-  { id: "alpha", title: "Alpha System", year: "2026", sketch: "lpr" },
-  { id: "beta", title: "Beta System", year: "2025", sketch: "sales" },
-  { id: "gamma", title: "Gamma System", year: "2024", sketch: "vlm" },
-];
-
 afterEach(() => {
   window.matchMedia = ORIGINAL_MATCH_MEDIA;
 });
 
 describe("Hero heading", () => {
-  it("holds the page's one h1: who is speaking, then the sentence", () => {
+  it("holds the page's one h1, and its words are the sentence", () => {
     // Arrange
     const ui = <Hero />;
 
     // Act
-    withTheme(ui);
+    draw(ui);
     const headings = screen.getAllByRole("heading", { level: 1 });
 
     // Assert
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveAccessibleName(/^Pravy Chittem/);
-    expect(headings[0]).toHaveAccessibleName(/AI forward deployment lead/);
-    expect(headings[0]).toHaveAccessibleName(/Taipei, Taiwan/);
-    expect(headings[0]).toHaveAccessibleName(/I build production AI end to end\.$/);
+    expect(headings[0]).toHaveAccessibleName(SENTENCE);
+  });
+
+  it("can hold focus without being a tab stop, for a reader who arrives from another page", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    draw(<Hero />);
+    const heading = screen.getByRole("heading", { level: 1 });
+
+    // Act
+    heading.focus();
+    const heldFocus = focused() === heading;
+    heading.blur();
+    await user.tab();
+
+    // Assert
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heldFocus).toBe(true);
+    expect(heading).not.toHaveFocus();
+    expect(screen.getByRole("link", { name: "See the work" })).toHaveFocus();
   });
 
   it("says production AI exactly once", () => {
@@ -81,79 +97,203 @@ describe("Hero heading", () => {
     const ui = <Hero />;
 
     // Act
-    withTheme(ui);
+    draw(ui);
 
     // Assert
     expect(screen.getAllByText(/production AI/i)).toHaveLength(1);
   });
-});
 
-describe("Hero actions", () => {
-  it("makes the one filled action a mailto link to the address", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const primary = screen.getAllByRole("link").filter((link) => link.classList.contains("primary"));
-
-    // Assert
-    expect(primary).toHaveLength(1);
-    expect(primary[0]).toHaveAttribute("href", `mailto:${EMAIL}`);
-    expect(primary[0]).toHaveAccessibleName(`Email ${EMAIL}`);
-  });
-
-  it("links the CV at the site root in a new tab, says so, and sets noreferrer and noopener", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const cv = screen.getByRole("link", { name: inNewTab("Read the CV") });
-
-    // Assert
-    expect(CV_URL).toBe("./Pravy_CV.pdf");
-    expect(cv).toHaveAttribute("href", "./Pravy_CV.pdf");
-    expect(cv).toHaveAttribute("target", "_blank");
-    expect(relTokens(cv)).toEqual(expect.arrayContaining(["noreferrer", "noopener"]));
-  });
-
-  it("links GitHub in a new tab, says so, and sets noreferrer and noopener", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const github = screen.getByRole("link", { name: inNewTab("GitHub") });
-
-    // Assert
-    expect(github).toHaveAttribute("href", GITHUB_URL);
-    expect(github).toHaveAttribute("target", "_blank");
-    expect(relTokens(github)).toEqual(expect.arrayContaining(["noreferrer", "noopener"]));
-  });
-});
-
-describe("The way on to the map", () => {
-  it("invites the reader to the graphical route with one link, in the same tab", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const routes = screen.getAllByRole("link", { name: "See the graphical route" });
-
-    // Assert
-    expect(MAP_URL).toBe("./map/");
-    expect(routes).toHaveLength(1);
-    expect(routes[0]).toHaveAttribute("href", MAP_URL);
-    expect(routes[0]).not.toHaveAttribute("target");
-  });
-
-  it("says in one line what the graphical route is", () => {
+  it("follows the heading with one sentence", () => {
     // Arrange
     const ui = <Hero />;
 
     // Act
-    withTheme(ui);
+    draw(ui);
 
     // Assert
-    expect(screen.getByText("Eight checkpoints from 2018 to 2026, on a map you can walk.")).toBeInTheDocument();
+    expect(screen.getByText(LEAD).tagName).toBe("P");
+  });
+});
+
+describe("Hero actions", () => {
+  it("offers See the work, a link to the selected work on this page", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const work = screen.getByRole("link", { name: "See the work" });
+
+    // Assert
+    expect(work).toHaveAttribute("href", "#work");
+    expect(work).not.toHaveAttribute("target");
+  });
+
+  it("offers Email me, a mailto link whose words are not the address", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const email = screen.getByRole("link", { name: "Email me" });
+
+    // Assert
+    expect(email).toHaveAttribute("href", `mailto:${EMAIL}`);
+    expect(email.textContent).toBe("Email me");
+    expect(email).not.toHaveAttribute("target");
+  });
+
+  it("puts the two actions first in the tab order, See the work before Email me", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    draw(<Hero />);
+
+    // Act
+    await user.tab();
+    const first = focused();
+    await user.tab();
+    const second = focused();
+
+    // Assert
+    expect(first).toBe(screen.getByRole("link", { name: "See the work" }));
+    expect(second).toBe(screen.getByRole("link", { name: "Email me" }));
+  });
+});
+
+describe("What the first screen holds", () => {
+  it("sets the heading, the sentence and the first action in that order, ahead of the card", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const heading = screen.getByRole("heading", { level: 1 });
+    const lead = screen.getByText(LEAD);
+    const action = screen.getByRole("link", { name: "See the work" });
+
+    // Assert: the words come first, so they are at the top on a phone too
+    expect(isBefore(heading, lead)).toBe(true);
+    expect(isBefore(lead, action)).toBe(true);
+    expect(isBefore(action, newestFigure())).toBe(true);
+  });
+
+  it("is one header with the id the site's way back to the top points at", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const [header] = elementsIn(document.body, "header");
+
+    // Assert
+    expect(header).toHaveAttribute("id", "top");
+    expect(header).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(header).toContainElement(screen.getByRole("link", { name: "See the work" }));
+    expect(header).toContainElement(newestFigure());
+  });
+
+  it("keeps the threads behind the words, out of a screen reader's way", () => {
+    // Arrange
+    draw(<Hero />);
+    const [header] = elementsIn(document.body, "header");
+
+    // Act
+    const backdrop = childrenOf(header).find((part) => part.getAttribute("aria-hidden") === "true");
+
+    // Assert
+    expect(backdrop).toBeInTheDocument();
+    expect(within(backdrop).queryByRole("link")).not.toBeInTheDocument();
+    expect(backdrop).not.toContainElement(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it.each(MODES)("draws the same first screen in the %s theme", (mode) => {
+    // Arrange
+    const ui = <Hero />;
+
+    // Act
+    draw(ui, mode);
+
+    // Assert
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(SENTENCE);
+    expect(screen.getByRole("link", { name: "See the work" })).toBeInTheDocument();
+    expect(within(newestFigure()).getByRole("link", { name: newest.title })).toBeInTheDocument();
+  });
+});
+
+describe("The newest system", () => {
+  it("is the project the data names as newest, as a card with one link to its page", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const links = within(newestFigure()).getAllByRole("link");
+
+    // Assert
+    expect(newest).not.toBeNull();
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(newest.title);
+    expect(links[0]).toHaveAttribute("href", `${BASENAME}${workPath(NEWEST)}`);
+    expect(links[0]).toHaveAttribute("id", `card-hero-${NEWEST}`);
+  });
+
+  it("titles the card with a level-two heading, straight under the page's h1", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const title = within(newestFigure()).getByRole("heading", { level: 2, name: newest.title });
+
+    // Assert
+    expect(title).toBeInTheDocument();
+    expect(screen.getAllByRole("heading").map((heading) => heading.tagName)).toEqual(["H1", "H2"]);
+  });
+
+  it("shows the system's chart, its use case and its figure", () => {
+    // Arrange
+    draw(<Hero />);
+
+    // Act
+    const card = within(newestFigure());
+
+    // Assert
+    expect(card.getByRole("img", { name: PLATES[newest.plate].label })).toBeInTheDocument();
+    expect(card.getByText(newest.useCase)).toBeInTheDocument();
+    expect(card.getByText(newest.figure)).toBeInTheDocument();
+  });
+
+  it("opens the system's page when the card is followed", () => {
+    // Arrange
+    const scrollTo = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+    draw(<Hero />);
+
+    // Act
+    fireEvent.click(within(newestFigure()).getByRole("link"));
+
+    // Assert
+    expect(screen.getByTestId("address").dataset.path).toBe(workPath(NEWEST));
+    scrollTo.mockRestore();
+  });
+
+  it("draws the card of whichever system it is given", () => {
+    // Arrange
+    const other = bySlug("mcp-gateway");
+
+    // Act
+    draw(<Hero newest={other} />);
+
+    // Assert
+    expect(within(newestFigure()).getByRole("link", { name: other.title })).toHaveAttribute("id", "card-hero-mcp-gateway");
+  });
+
+  it("leaves the card out, and keeps the heading and the actions, when there is no newest system", () => {
+    // Arrange
+    const ui = <Hero newest={null} />;
+
+    // Act
+    draw(ui);
+
+    // Assert
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(SENTENCE);
+    expect(screen.getByRole("link", { name: "See the work" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Email me" })).toBeInTheDocument();
+    expect(screen.queryByRole("figure")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
 
@@ -161,7 +301,7 @@ describe("Background motion control", () => {
   it("pauses and plays the background from one button, named for what it will do", async () => {
     // Arrange
     const user = userEvent.setup();
-    withMotion(<Hero />);
+    drawWithMotion(<Hero />);
 
     // Act and Assert: moving at first, so the button offers to pause
     expect(motionControl()).toHaveAccessibleName("Pause background motion");
@@ -176,7 +316,7 @@ describe("Background motion control", () => {
   it("is reached and worked with the keyboard", async () => {
     // Arrange
     const user = userEvent.setup();
-    withMotion(<Hero />);
+    drawWithMotion(<Hero />);
 
     // Act
     await tabTo(user, motionControl());
@@ -192,7 +332,7 @@ describe("Background motion control", () => {
     askForLessMotion();
 
     // Act
-    withMotion(<Hero />);
+    drawWithMotion(<Hero />);
 
     // Assert
     expect(motionControl()).not.toBeInTheDocument();
@@ -204,225 +344,9 @@ describe("Background motion control", () => {
     const ui = <Hero />;
 
     // Act
-    withTheme(ui);
+    draw(ui);
 
     // Assert
     expect(motionControl()).not.toBeInTheDocument();
-  });
-});
-
-describe("Newest systems", () => {
-  it("lists the newest five projects as links to their notes, each named by title and year", () => {
-    // Arrange
-    const newest = PROJECTS.slice(0, LISTED);
-
-    // Act
-    withTheme(<Hero />);
-    const links = listLinks();
-
-    // Assert
-    expect(PROJECTS.length).toBeGreaterThan(LISTED);
-    expect(links).toHaveLength(LISTED);
-    links.forEach((link, index) => {
-      expect(link).toHaveAttribute("href", `#note-${newest[index].id}`);
-      expect(link).toHaveAccessibleName(`${newest[index].title}, ${newest[index].year}`);
-    });
-  });
-
-  it("starts with the first listed project in hand and shows its chart", () => {
-    // Arrange
-    const first = PROJECTS[0];
-
-    // Act
-    withTheme(<Hero />);
-    const links = listLinks();
-
-    // Assert
-    expect(links[0]).toHaveAttribute(IN_HAND, "true");
-    links.slice(1).forEach((link) => expect(link).not.toHaveAttribute(IN_HAND));
-    expect(shownCharts()).toHaveLength(1);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(first) })).toBeInTheDocument();
-  });
-
-  it("marks the one in hand for the eye only, never as the current page", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const links = listLinks();
-
-    // Assert: every link leads to another part of the page; none is "current"
-    links.forEach((link) => expect(link).not.toHaveAttribute("aria-current"));
-  });
-
-  it("takes another project in hand when the pointer rests on it, and shows that project's chart", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Hero />);
-    const links = listLinks();
-    const target = PROJECTS[2];
-
-    // Act
-    await user.hover(links[2]);
-
-    // Assert
-    expect(links[2]).toHaveAttribute(IN_HAND, "true");
-    expect(links[0]).not.toHaveAttribute(IN_HAND);
-    expect(shownCharts()).toHaveLength(1);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(target) })).toBeInTheDocument();
-    expect(screen.queryByRole("img", { hidden: true, name: chartLabelOf(PROJECTS[0]) })).not.toBeInTheDocument();
-  });
-
-  it("takes another project in hand when the keyboard focuses it, and shows that project's chart", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Hero />);
-    const links = listLinks();
-    const target = PROJECTS[3];
-
-    // Act
-    await tabTo(user, links[3]);
-
-    // Assert
-    expect(links[3]).toHaveFocus();
-    expect(links[3]).toHaveAttribute(IN_HAND, "true");
-    expect(linksInHand()).toHaveLength(1);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(target) })).toBeInTheDocument();
-    expect(shownCharts()).toHaveLength(1);
-  });
-
-  it("keeps the chart out of the accessibility tree, since the note carries the same chart", () => {
-    // Arrange
-    withTheme(<Hero />);
-
-    // Act
-    const visibleImages = screen.queryAllByRole("img");
-
-    // Assert
-    expect(visibleImages).toHaveLength(0);
-    expect(shownCharts()).toHaveLength(1);
-  });
-});
-
-describe("Hero at the edges", () => {
-  it("still renders its heading and action, and no list, with no projects", () => {
-    // Arrange
-    const projects = [];
-
-    // Act
-    withTheme(<Hero projects={projects} />);
-
-    // Assert
-    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(/I build production AI end to end\./);
-    expect(screen.getByRole("link", { name: `Email ${EMAIL}` })).toHaveAttribute("href", `mailto:${EMAIL}`);
-    expect(screen.queryByRole("list", { name: "Newest systems" })).not.toBeInTheDocument();
-    expect(shownCharts()).toHaveLength(0);
-  });
-
-  it("lists fewer than five when fewer are given", () => {
-    // Arrange
-    const projects = NOTES.slice(0, 2);
-
-    // Act
-    withTheme(<Hero projects={projects} />);
-
-    // Assert
-    expect(listLinks().map((link) => link.getAttribute("href"))).toEqual(["#note-alpha", "#note-beta"]);
-  });
-
-  it("lists a project whose sketch names no chart, and shows no chart while it is in hand", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    const projects = [{ id: "nochart", title: "No Chart Yet", year: "2026", sketch: "no-such-chart" }, NOTES[1]];
-    withTheme(<Hero projects={projects} />);
-
-    // Act
-    const links = listLinks();
-
-    // Assert: listed and in hand, with no chart
-    expect(links[0]).toHaveAccessibleName("No Chart Yet, 2026");
-    expect(links[0]).toHaveAttribute(IN_HAND, "true");
-    expect(shownCharts()).toHaveLength(0);
-
-    // Act: take the next one, which has a chart
-    await user.hover(links[1]);
-
-    // Assert
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(NOTES[1]) })).toBeInTheDocument();
-  });
-
-  it("falls back to the first project when the one in hand is no longer listed", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    const view = withTheme(<Hero projects={NOTES} />);
-    await user.hover(listLinks()[1]);
-    expect(listLinks()[1]).toHaveAttribute(IN_HAND, "true");
-
-    // Act: the list changes and Beta, the one in hand, is gone
-    view.rerender(inTheme(<Hero projects={[NOTES[0], NOTES[2]]} />));
-
-    // Assert
-    const links = listLinks();
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["#note-alpha", "#note-gamma"]);
-    expect(links[0]).toHaveAttribute(IN_HAND, "true");
-    expect(links[1]).not.toHaveAttribute(IN_HAND);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(NOTES[0]) })).toBeInTheDocument();
-  });
-});
-
-describe("Systems", () => {
-  it.each([
-    ["an empty list", []],
-    ["no list at all", undefined],
-  ])("renders nothing when given %s", (what, projects) => {
-    // Arrange
-    const ui = <Systems projects={projects} />;
-
-    // Act
-    const view = withTheme(ui);
-
-    // Assert
-    expect(view.container).toBeEmptyDOMElement();
-  });
-
-  it("keeps the one in hand itself: the first, then whichever the pointer or the keyboard takes", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Systems projects={NOTES} />);
-    const links = listLinks();
-
-    // Assert: the first is in hand before anything is touched
-    expect(linksInHand()).toEqual([links[0]]);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(NOTES[0]) })).toBeInTheDocument();
-
-    // Act: the pointer rests on the third
-    await user.hover(links[2]);
-
-    // Assert
-    expect(linksInHand()).toEqual([links[2]]);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(NOTES[2]) })).toBeInTheDocument();
-
-    // Act: the keyboard reaches the second
-    await tabTo(user, links[1]);
-
-    // Assert
-    expect(links[1]).toHaveFocus();
-    expect(linksInHand()).toEqual([links[1]]);
-    expect(screen.getByRole("img", { hidden: true, name: chartLabelOf(NOTES[1]) })).toBeInTheDocument();
-    expect(shownCharts()).toHaveLength(1);
-  });
-
-  it("leaves the pointer's choice in hand after the pointer moves away", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Systems projects={NOTES} />);
-    const links = listLinks();
-    await user.hover(links[2]);
-
-    // Act
-    await user.unhover(links[2]);
-
-    // Assert: the chart does not jump back to the first
-    expect(linksInHand()).toEqual([links[2]]);
   });
 });

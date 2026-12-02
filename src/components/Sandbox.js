@@ -1,31 +1,8 @@
 import React from "react";
 import styled from "styled-components";
-import { Block, Shell, Grid, Opener, PlateSurface, role } from "./_dossier";
+import { PlateSurface, role } from "./_dossier";
 import ErrorBoundary from "./ErrorBoundary";
 import Orchestrator from "./Orchestrator";
-
-// The working sandbox as a section of its own: the heading beside the plate on
-// a wide screen, above it on a narrow one.
-const Cols = styled(Grid)`
-  > .head,
-  > .plate {
-    grid-column: 1 / -1;
-  }
-
-  @media (min-width: ${(p) => p.theme.bp.hero}) {
-    align-items: start;
-
-    /* the heading stays in view beside the plate, as "What I do" does */
-    > .head {
-      grid-column: 1 / span 4;
-      position: sticky;
-      top: calc(${(p) => p.theme.layout.nav} + ${(p) => p.theme.space.xl});
-    }
-    > .plate {
-      grid-column: 5 / span 8;
-    }
-  }
-`;
 
 const SandboxPlate = styled(PlateSurface)`
   padding: ${(p) => p.theme.space.md};
@@ -42,34 +19,25 @@ const Down = styled.p`
 `;
 
 // Shown in the plate if the sandbox throws. The error itself goes to the log.
+// It is a failure, so it is said at once: an alert, not a status.
 const SandboxDown = () => (
-  <Down role="status">The sandbox could not start. The work above shows the same systems.</Down>
+  <Down role="alert">The sandbox could not start. The Work page shows the same systems.</Down>
 );
 
 /**
- * The orchestrator sandbox: pick a request and watch it route.
+ * The plate the orchestrator sandbox runs on. If the sandbox throws, the
+ * reader gets a written message in its place, never the error, and the page
+ * around the plate is untouched. The lab page draws it under its heading.
  *
- * @param {{sandbox: React.ReactNode}} props The live piece on the plate;
- *     defaults to the Orchestrator. Tests and the preview pass their own.
+ * @param {{sandbox: React.ReactNode, className: ?string}} props `sandbox` is
+ *     the live piece on the plate: the Orchestrator, unless a test passes its
+ *     own. `className` lets the page place the plate.
  * @returns {React.ReactElement}
  */
-const Sandbox = ({ sandbox = <Orchestrator /> }) => (
-  <Block id="sandbox" aria-labelledby="sandbox-h" $gap="l">
-    <Shell>
-      <Cols>
-        <div className="head">
-          <Opener
-            id="sandbox-h"
-            title="The orchestrator"
-            lede="Pick a request and watch it route through the system."
-          />
-        </div>
-        <SandboxPlate className="plate" tone="field">
-          <ErrorBoundary fallback={<SandboxDown />}>{sandbox}</ErrorBoundary>
-        </SandboxPlate>
-      </Cols>
-    </Shell>
-  </Block>
+const Sandbox = ({ sandbox = <Orchestrator />, className }) => (
+  <SandboxPlate className={className} tone="field">
+    <ErrorBoundary fallback={<SandboxDown />}>{sandbox}</ErrorBoundary>
+  </SandboxPlate>
 );
 
 export default Sandbox;
