@@ -669,7 +669,7 @@
       "title": "Pravy's Market Bot",
       "category": "open",
       "year": "2026",
-      "useCase": "A live agent that runs a CAN SLIM screen over the NSE and posts a morning, evening and weekly digest to Telegram. It schedules itself and skips the holidays.",
+      "useCase": "A live agent that runs a CAN SLIM screen over the NSE and posts to Telegram every weekday morning and twice at the weekend. It schedules itself and skips the holidays.",
       "decision": "A Cloudflare Worker cron starts the jobs, because GitHub's own cron ran up to 64 minutes late.",
       "figure": "56+ tests",
       "figures": [
