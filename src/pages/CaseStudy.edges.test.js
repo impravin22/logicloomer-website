@@ -24,7 +24,8 @@ import {
 // project it should not trust. The page's own content is in CaseStudy.test.js.
 
 // Projects that exist only in these tests: one with the fewest fields a
-// project can have, and one whose every field is hostile. The work's own
+// project can have, two whose example answer has nothing to show, and one
+// whose every field is hostile. The work's own
 // module finds them by slug beside the real ones. Prefixed "mock" so jest's
 // hoist guard allows it.
 const mockFixtures = {
@@ -33,6 +34,24 @@ const mockFixtures = {
     title: "Bare Project",
     category: "infra",
     useCase: "A project with nothing but its name and what it is for.",
+    stack: [],
+  },
+  unanswered: {
+    slug: "unanswered",
+    title: "Unanswered Project",
+    category: "infra",
+    useCase: "An example with a question and no answer.",
+    example: { question: "Where does auth happen?", answer: [] },
+    stack: [],
+  },
+  unasked: {
+    slug: "unasked",
+    title: "Unasked Project",
+    category: "infra",
+    useCase: "An example with an answer and no question.",
+    example: {
+      answer: [{ text: "In the worker.", sources: [{ label: "a.js, line 1", href: "https://github.com/x" }] }],
+    },
     stack: [],
   },
   hostile: {
@@ -53,6 +72,27 @@ const mockFixtures = {
     outcome: "<object data=x></object>",
     next: "<style>*{display:none}</style>",
     brief: "<math><mtext></mtext></math>",
+    failure: "<embed src=x onerror=alert(15)>",
+    example: {
+      question: "<img src=x onerror=alert(16)>",
+      note: "<script>alert(17)</script>",
+      answer: [
+        null,
+        { text: "A claim with no sources" },
+        // eslint-disable-next-line no-script-url -- hostile input under test
+        { text: "A claim with no safe source", sources: [{ label: "Script source", href: "javascript:alert(18)" }] },
+        {
+          text: "<script>alert(19)</script>",
+          sources: [
+            { label: "Insecure source", href: "http://github.com/x" },
+            { label: "Side door source", href: "//evil.example/y" },
+            { label: "A real file", href: "https://github.com/impravin22/cv-fit" },
+            { label: "The same file again", href: "https://github.com/impravin22/cv-fit" },
+          ],
+        },
+        { text: "<script>alert(19)</script>", sources: [{ label: "Twin", href: "https://github.com/impravin22" }] },
+      ],
+    },
     // eslint-disable-next-line no-script-url -- hostile input under test
     figures: [{ value: "<svg onload=alert(9)>", label: "javascript:alert(10)" }],
     stack: ["<b>Bold</b>", "Python"],
@@ -501,6 +541,17 @@ describe("The case page, its ways in and out", () => {
     });
   });
 
+  describe("a project whose example answer has nothing to show", () => {
+    it.each(["unanswered", "unasked"])("leaves the whole part out of the page of %s", (slug) => {
+      // Arrange and act
+      show(slug);
+
+      // Assert
+      expect(heading()).toHaveTextContent(mockFixtures[slug].title);
+      expect(partTitles()).toEqual(["Links"]);
+    });
+  });
+
   describe("a project whose every field is hostile", () => {
     const fixture = mockFixtures.hostile;
 
@@ -516,6 +567,9 @@ describe("The case page, its ways in and out", () => {
       [fixture.useCase, fixture.users, fixture.problem, fixture.built, fixture.outcome, fixture.next, fixture.brief].forEach(
         (copy) => expect(words).toContain(copy)
       );
+      [fixture.failure, fixture.example.question, fixture.example.note, fixture.example.answer[3].text].forEach((copy) =>
+        expect(words).toContain(copy)
+      );
       expect(words).toContain("<b onmouseover=alert(8)>bold</b>");
       expect(words).toContain("<svg onload=alert(9)>");
       expect(words).toContain(fixture.figures[0].label);
@@ -530,7 +584,7 @@ describe("The case page, its ways in and out", () => {
       show(fixture.slug);
 
       // Assert
-      expect(elementsIn(main(), "img, script, iframe, object, style, math, b")).toEqual([]);
+      expect(elementsIn(main(), "img, script, iframe, object, embed, style, math, b")).toEqual([]);
       expect(elementsIn(main(), "[onerror], [onload], [onmouseover]")).toEqual([]);
       expect(alert).not.toHaveBeenCalled();
       alert.mockRestore();
@@ -549,6 +603,25 @@ describe("The case page, its ways in and out", () => {
       expect(links[0]).toHaveAccessibleName(/^A real repository/);
       expect(part("Links")).not.toHaveTextContent("Script address");
       expect(part("Links")).not.toHaveTextContent("no public repository");
+    });
+
+    it("shows only the claims that have a secure address to check, and links no other", () => {
+      // Arrange
+      show(fixture.slug);
+
+      // Act
+      const answer = part("An answer, with its evidence");
+      const links = within(answer).getAllByRole("link");
+
+      // Assert
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "https://github.com/impravin22/cv-fit",
+        "https://github.com/impravin22/cv-fit",
+        "https://github.com/impravin22",
+      ]);
+      expect(within(answer).getAllByRole("list", { name: /^Evidence for claim/ })).toHaveLength(2);
+      expect(answer).not.toHaveTextContent("A claim with no sources");
+      expect(answer).not.toHaveTextContent("A claim with no safe source");
     });
 
     it("draws no chart and no domain for names that are not its own", () => {

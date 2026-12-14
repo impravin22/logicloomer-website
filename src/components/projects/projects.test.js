@@ -170,7 +170,13 @@ describe("The project data file", () => {
 
   it("backs every claim of an example answer with lines pinned to one commit", () => {
     // Arrange
-    const PINNED_LINES = /^https:\/\/github\.com\/impravin22\/[\w-]+\/blob\/[0-9a-f]{12}\/[\w./-]+#L\d+(-L\d+)?$/;
+    const PINNED_LINES =
+      /^https:\/\/github\.com\/impravin22\/[\w-]+\/blob\/[0-9a-f]{12}\/([\w./-]+)#L(\d+)(?:-L(\d+))?$/;
+    // The words a link must carry for the lines it opens.
+    const labelFor = (href) => {
+      const [, path, first, last] = PINNED_LINES.exec(href) || [];
+      return last ? `${path}, lines ${first} to ${last}` : `${path}, line ${first}`;
+    };
     const examples = data.projects.filter((project) => "example" in project).map((project) => project.example);
 
     // Act
@@ -181,7 +187,8 @@ describe("The project data file", () => {
     expect(examples.length).toBeGreaterThan(0);
     expect(examples.every((example) => isText(example.question))).toBe(true);
     expect(claims.every((claim) => isText(claim.text) && claim.sources.length > 0)).toBe(true);
-    expect(sources.filter((source) => !isText(source.label) || !PINNED_LINES.test(source.href))).toEqual([]);
+    expect(sources.filter((source) => !PINNED_LINES.test(source.href))).toEqual([]);
+    expect(sources.map((source) => source.label)).toEqual(sources.map((source) => labelFor(source.href)));
   });
 
   it("files every project under a category that exists", () => {

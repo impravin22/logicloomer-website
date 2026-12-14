@@ -443,12 +443,13 @@ describe("The case page", () => {
 
       // Act
       show("repo-to-runbook");
-      const evidence = within(part(TITLE)).getAllByRole("list", { name: "Evidence" });
+      const evidence = answer.map((claim, index) =>
+        within(part(TITLE)).getByRole("list", { name: `Evidence for claim ${index + 1}` })
+      );
 
       // Assert
       expect(within(part(TITLE)).getByText(question)).toBeInTheDocument();
       expect(within(part(TITLE)).getByText(note)).toBeInTheDocument();
-      expect(evidence).toHaveLength(answer.length);
       answer.forEach((claim, index) => {
         const links = within(evidence[index]).getAllByRole("link");
         expect(within(part(TITLE)).getByText(claim.text)).toBeInTheDocument();
@@ -653,9 +654,9 @@ describe("The case page", () => {
       expect(blend).toBe("https://github.com/impravin22/blendnbubbles");
     });
 
-    it("marks every new-tab link on the page, wherever it is", () => {
+    it.each(["maestro", "repo-to-runbook"])("marks every new-tab link on the page of %s, wherever it is", (slug) => {
       // Arrange
-      show("maestro");
+      show(slug);
 
       // Act
       const newTab = within(main())

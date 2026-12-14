@@ -90,14 +90,15 @@ const Answer = styled.ol`
   display: grid;
   gap: ${(p) => p.theme.space.lg};
   margin-top: ${(p) => p.theme.space.lg};
+`;
 
-  .sources {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 ${(p) => p.theme.space.lg};
-  }
-  .sources a {
+const Sources = styled.ul`
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 ${(p) => p.theme.space.lg};
+
+  a {
     ${role("small")}
     display: inline-flex;
     align-items: center;
@@ -238,8 +239,13 @@ const Links = ({ project }) => {
   );
 };
 
+// The claims that have something to check: their words, and the links that are
+// safe to open. A claim with no such link has no evidence, so it is left out.
 const claimsOf = (example) =>
-  (example && Array.isArray(example.answer) ? example.answer : []).filter((claim) => claim && hasText(claim.text));
+  (example && Array.isArray(example.answer) ? example.answer : [])
+    .filter((claim) => claim && hasText(claim.text))
+    .map((claim) => ({ text: claim.text, sources: outsideLinks(claim.sources) }))
+    .filter((claim) => claim.sources.length > 0);
 
 // A real answer the system gave, with a link to every line it cites, so the
 // reader can check it.
@@ -253,16 +259,16 @@ const Example = ({ example }) => {
       </p>
       {hasText(example.note) && <p>{example.note}</p>}
       <Answer role="list" aria-label="The answer, claim by claim">
-        {claims.map((claim) => (
-          <li key={claim.text}>
+        {claims.map((claim, index) => (
+          <li key={`${index}-${claim.text}`}>
             <p>{claim.text}</p>
-            <ul className="sources" role="list" aria-label="Evidence">
-              {outsideLinks(claim.sources).map((source) => (
-                <li key={source.href}>
+            <Sources role="list" aria-label={`Evidence for claim ${index + 1}`}>
+              {claim.sources.map((source, place) => (
+                <li key={`${place}-${source.href}`}>
                   <Outside href={source.href}>{source.label}</Outside>
                 </li>
               ))}
-            </ul>
+            </Sources>
           </li>
         ))}
       </Answer>

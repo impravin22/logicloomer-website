@@ -496,14 +496,14 @@ export const PLATES = {
   runbook: {
     id: "runbook",
     label:
-      "A question is routed to a few files or the whole repo, answered, and checked in code; a failed check goes back for the whole repo",
+      "A question is routed to a few files or the whole repo, answered, and checked in code; a fast answer that fails is asked again with the whole repo",
     cols: 4,
     rows: 3,
     nodes: [
       node("question", "Ask", 0, 1, { kind: "person" }),
       node("router", "Snap", 1, 1, { kind: "model", tech: "routes" }),
       node("fast", "Files", 2, 0, { tech: "top 8" }),
-      node("deep", "Repo", 2, 2, { tech: "all files" }),
+      node("deep", "Repo", 2, 2, { tech: "in full" }),
       node("writer", "Savant", 3, 1, { kind: "model", tech: "cites" }),
       node("check", "Check", 3, 2, { tech: "in code", accent: true }),
     ],

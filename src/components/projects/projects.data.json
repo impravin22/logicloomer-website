@@ -515,12 +515,12 @@
       "status": "Prototype",
       "useCase": "Ask a codebase a day-one question and get an answer with the file and line for every claim.",
       "users": "No one yet: it is a prototype. It is built for engineers in their first week on a codebase.",
-      "problem": "A new engineer’s first questions need the whole codebase to answer, and an answer with no source has to be checked by hand.",
+      "problem": "A new engineer's first questions need the whole codebase to answer, and an answer with no source has to be checked by hand.",
       "built": "A small Python command-line tool. One Snap call picks a lane: eight files for a narrow question, the whole repo for a broad one. One Savant call writes the answer, with a quote for every claim. Plain code then looks for each quote in the file it names.",
       "decision": "The model does not mark its own work. **Plain code checks every quote against the file**, and one changed character fails. A fast answer that fails the check, or that the model calls incomplete, is **asked again with the whole repo**.",
       "example": {
         "question": "What triggers the scheduled jobs, and when does each one run?",
-        "note": "Three of the 14 claims in one answer. The last one found a real fault in my own bot: nothing starts the evening recap.",
+        "note": "Three of the 14 claims in one answer. In the full answer 15 of 17 quotes checked out, and the two that did not are not shown here. The last claim found a real fault in my own bot: nothing starts the evening recap.",
         "answer": [
           {
             "text": "The scheduled jobs are triggered by Cloudflare Worker cron triggers, declared under [triggers] crons in worker/wrangler.toml (three expressions).",
@@ -555,7 +555,7 @@
           }
         ]
       },
-      "failure": "Asked for the 2 a.m. runbook, the first version said there isn’t one, and stopped. True, and no use at 2 a.m. Two of its eight answers to that question were unusable. Now every claim must carry a citation, the answer is built from the code when no document has it, and an answer with nothing to check is asked once more. **All eight new answers were usable.**",
+      "failure": "Asked for the 2 a.m. runbook, the first version said there isn't one, and stopped. True, and no use at 2 a.m. Two of its eight answers to that question had no citation that checked out. Now every claim must carry one, the answer is built from the code when no document has it, and an answer with no sound citation is asked once more. **All eight new answers had citations that checked out.**",
       "figure": "8 of 10 questions passed",
       "figures": [
         {
