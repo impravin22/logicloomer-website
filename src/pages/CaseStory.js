@@ -83,6 +83,31 @@ const Key = styled.div`
   margin-top: ${(p) => p.theme.space.md};
 `;
 
+// One question put to the system and what it said, claim by claim, each with
+// the places in the source that back it.
+const Answer = styled.ol`
+  list-style: none;
+  display: grid;
+  gap: ${(p) => p.theme.space.lg};
+  margin-top: ${(p) => p.theme.space.lg};
+
+  .sources {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 ${(p) => p.theme.space.lg};
+  }
+  .sources a {
+    ${role("small")}
+    display: inline-flex;
+    align-items: center;
+    min-height: ${(p) => p.theme.layout.control};
+    min-width: 0;
+    padding: ${(p) => p.theme.space.sm} 0;
+    overflow-wrap: anywhere;
+  }
+`;
+
 const LinkRow = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -213,11 +238,44 @@ const Links = ({ project }) => {
   );
 };
 
+const claimsOf = (example) =>
+  (example && Array.isArray(example.answer) ? example.answer : []).filter((claim) => claim && hasText(claim.text));
+
+// A real answer the system gave, with a link to every line it cites, so the
+// reader can check it.
+const Example = ({ example }) => {
+  const claims = claimsOf(example);
+  if (claims.length === 0 || !hasText(example.question)) return null;
+  return (
+    <Section icon="magnifying-glass" title="An answer, with its evidence">
+      <p>
+        <strong>{example.question}</strong>
+      </p>
+      {hasText(example.note) && <p>{example.note}</p>}
+      <Answer role="list" aria-label="The answer, claim by claim">
+        {claims.map((claim) => (
+          <li key={claim.text}>
+            <p>{claim.text}</p>
+            <ul className="sources" role="list" aria-label="Evidence">
+              {outsideLinks(claim.sources).map((source) => (
+                <li key={source.href}>
+                  <Outside href={source.href}>{source.label}</Outside>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </Answer>
+    </Section>
+  );
+};
+
 /**
  * A project's story in headed parts, in the order they are read: the
  * problem, the brief, who uses it, what was built, the decision that
- * mattered, the architecture, the outcome, what came next, the stack and the
- * links. A part the project has no field for is left out.
+ * mattered, the architecture, a real answer with its evidence, what failed
+ * first, the outcome, what came next, the stack and the links. A part the
+ * project has no field for is left out.
  *
  * @param {{project: object, spec: ?object}} props The project, and its
  *     chart's spec where it has a chart.
@@ -231,6 +289,8 @@ const CaseStory = ({ project, spec = null }) => (
     <Prose icon="cubes" title="What I built" text={project.built} />
     <Prose icon="scale-balanced" title="The decision that mattered" text={project.decision} />
     <Architecture spec={spec} />
+    <Example example={project.example} />
+    <Prose icon="screwdriver-wrench" title="What failed first" text={project.failure} />
     <Outcome project={project} />
     <Prose icon="forward" title="What came next" text={project.next} />
     <Stack items={project.stack} />

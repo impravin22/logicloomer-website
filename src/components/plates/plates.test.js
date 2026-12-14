@@ -118,7 +118,7 @@ describe("Chart specs and the data that names them", () => {
     const mismatched = entries.filter(([key, spec]) => spec.id !== key).map(([key]) => key);
 
     // Assert
-    expect(entries).toHaveLength(25);
+    expect(entries).toHaveLength(26);
     expect(mismatched).toEqual([]);
   });
 

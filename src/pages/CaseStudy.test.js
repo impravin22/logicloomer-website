@@ -23,6 +23,8 @@ const PARTS = [
   ["built", "What I built"],
   ["decision", "The decision that mattered"],
   ["plate", "Architecture"],
+  ["example", "An answer, with its evidence"],
+  ["failure", "What failed first"],
   ["outcome", "Outcome"],
   ["next", "What came next"],
   ["stack", "Stack"],
@@ -428,6 +430,42 @@ describe("The case page", () => {
         "An outside system",
         "The decision that mattered",
       ]);
+    });
+  });
+
+  describe("An answer, with its evidence", () => {
+    const RUNBOOK = bySlugHere("repo-to-runbook");
+    const TITLE = "An answer, with its evidence";
+
+    it("shows the question, then each claim with a link to every line it cites", () => {
+      // Arrange
+      const { question, note, answer } = RUNBOOK.example;
+
+      // Act
+      show("repo-to-runbook");
+      const evidence = within(part(TITLE)).getAllByRole("list", { name: "Evidence" });
+
+      // Assert
+      expect(within(part(TITLE)).getByText(question)).toBeInTheDocument();
+      expect(within(part(TITLE)).getByText(note)).toBeInTheDocument();
+      expect(evidence).toHaveLength(answer.length);
+      answer.forEach((claim, index) => {
+        const links = within(evidence[index]).getAllByRole("link");
+        expect(within(part(TITLE)).getByText(claim.text)).toBeInTheDocument();
+        expect(links.map((link) => link.getAttribute("href"))).toEqual(claim.sources.map((source) => source.href));
+        links.forEach((link) => expect(link).toHaveAttribute("rel", "noreferrer noopener"));
+      });
+    });
+
+    it("draws the icons of its two parts", () => {
+      // Arrange
+      show("repo-to-runbook");
+
+      // Act
+      const icons = [TITLE, "What failed first"].map((title) => partIcon(title).getAttribute("data-icon"));
+
+      // Assert
+      expect(icons).toEqual(["magnifying-glass", "screwdriver-wrench"]);
     });
   });
 

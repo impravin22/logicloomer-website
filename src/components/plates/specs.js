@@ -5,7 +5,8 @@
 // twelve are drawn from the sentence, README or architecture document named
 // beside them; the last five draw only the steps the content brief names for
 // their project. Two of the earlier ones (sales, marketbot) are redrawn from
-// the brief, where it corrects what they showed. `tech`, edge labels and
+// the brief, where it corrects what they showed. The runbook chart is drawn
+// from the design note in its own repository. `tech`, edge labels and
 // lanes add only facts from the same source. One node per chart is lit: the
 // one the note's "decision that mattered" turns on.
 //
@@ -489,6 +490,32 @@ export const PLATES = {
       node("monitoring", "Monitoring", 1, 1),
     ],
     edges: chain(["engineer", "kubernetes", "ray", "storage", "monitoring"]),
+  },
+  // docs/design.md in repo-to-runbook: ask, route, read a few files or the
+  // whole repo, answer, check in code (the deciding node), go back if it fails
+  runbook: {
+    id: "runbook",
+    label:
+      "A question is routed to a few files or the whole repo, answered, and checked in code; a failed check goes back for the whole repo",
+    cols: 4,
+    rows: 3,
+    nodes: [
+      node("question", "Ask", 0, 1, { kind: "person" }),
+      node("router", "Snap", 1, 1, { kind: "model", tech: "routes" }),
+      node("fast", "Files", 2, 0, { tech: "top 8" }),
+      node("deep", "Repo", 2, 2, { tech: "all files" }),
+      node("writer", "Savant", 3, 1, { kind: "model", tech: "cites" }),
+      node("check", "Check", 3, 2, { tech: "in code", accent: true }),
+    ],
+    edges: [
+      edge("question", "router"),
+      edge("router", "fast"),
+      edge("router", "deep"),
+      edge("fast", "writer"),
+      edge("deep", "writer"),
+      edge("writer", "check"),
+      edge("check", "deep", { label: "fails" }),
+    ],
   },
   // The content brief's steps: task, classify, live docs, gates (the deciding
   // node), review, ship
