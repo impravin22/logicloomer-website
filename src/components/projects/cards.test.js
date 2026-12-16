@@ -1,471 +1,606 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "styled-components";
-import theme from "../Themes";
-import Projects, { aloneOnTheirRow } from "../Projects";
-import Main from "../Main";
-import { PROJECTS, OPEN } from "./data";
+import { THEMES } from "../Themes";
+import ProjectCard from "./ProjectCard";
+import { PROJECTS, bySlug, categoryOf, inCategory } from "./projects";
 import { PLATES } from "../plates/specs";
+import { BASENAME, transitionName, workPath } from "../../navigation/routes";
+import { elementsIn, parentOf, partNamed, transitionNamesIn } from "../../domTestKit";
+import { TEXT_SCOPE, loadInternalNames, nameRulesFrom } from "../../site/internalNames";
 
-// The page renders the Orchestrator through Main, so the reduced-motion branch
-// is forced here as in redesign.test.js: the run resolves synchronously, with
-// no packet timers. Prefixed "mock" so jest's hoist guard allows it.
-const mockFlags = { reduce: true };
-jest.mock("framer-motion", () => {
-  const actual = jest.requireActual("framer-motion");
-  return { __esModule: true, ...actual, useReducedMotion: () => mockFlags.reduce };
+// One project as one card: a single link, stretched over the card, that
+// opens the project's page. Its chart and title take the names they share
+// with that page only while the card is opening.
+
+// The way to another page is replaced by a stand-in a test can read; the
+// click handling beside it is the real one. Prefixed "mock" for jest's hoist
+// guard.
+const mockOpen = jest.fn();
+jest.mock("../../navigation/viewTransition", () => {
+  const actual = jest.requireActual("../../navigation/viewTransition");
+  return { __esModule: true, ...actual, useSiteNavigation: () => ({ open: mockOpen, back: () => {} }) };
 });
 
-const withTheme = (ui) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+const STACK_ON_CARD = 4;
+const MODES = ["dark", "light"];
+// What must never be drawn: the internal names, read from the private list
+// that is kept out of git (see site/internalNames.js). With no such list,
+// loading throws and this suite fails.
+const INTERNAL_NAMES = loadInternalNames().filter((rule) => rule.scope === TEXT_SCOPE);
+// Made-up names, for the test that proves the scan would catch a real one.
+const MADE_UP_NAMES = nameRulesFrom([
+  { name: "ORB", pattern: "\\borb\\b", flags: "gi" },
+  { name: "Q-BOT or QBOT", pattern: "\\bq[-_ ]?bot", flags: "gi" },
+  { name: "Acmeworks", pattern: "acmeworks", flags: "gi" },
+]);
+// Attributes that hold no words: generated class names and drawing data.
+const WORDLESS_ATTRIBUTES = ["class", "d", "viewBox", "style"];
 
-const EMPTY_MESSAGE = "No field notes yet. They appear here when a project is added.";
-const MAX_TABS = 60;
-// Two real clicks on each of the seventeen cards: more than Jest's five
-// seconds when the whole suite shares the machine.
-const WHOLE_LIST_TIMEOUT_MS = 20000;
+// An address that runs script, put together here so no line of this file is one.
+const SCRIPT_ADDRESS = ["javascript", "alert(1)"].join(":");
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const GATEWAY = bySlug("mcp-gateway");
+const SALES = bySlug("ai-sales");
+const BLEND = bySlug("blend");
 
-// The field-note cards come first in the document, then the open-source ones.
-const projectArticles = () => screen.getAllByRole("article").slice(0, PROJECTS.length);
-const openArticles = () => screen.getAllByRole("article").slice(PROJECTS.length);
-const toggleFor = (title) =>
-  screen.getByRole("button", { name: new RegExp(`^(Read|Hide) the note on ${escapeRegExp(title)}$`) });
-// A repo link's name is its title, then the visually hidden ", on GitHub, opens
-// in a new tab". The name computation used in tests puts a space before the
-// hidden span, so the space is optional here.
-const repoLinkName = (title) => new RegExp(`^${escapeRegExp(title)}\\s?, on GitHub, opens in a new tab$`);
+const draw = (ui, mode = "dark") =>
+  render(
+    <MemoryRouter>
+      <ThemeProvider theme={THEMES[mode]}>
+        <ul>{ui}</ul>
+      </ThemeProvider>
+    </MemoryRouter>
+  );
 
-// Moves focus with the Tab key, as a keyboard reader would, until it lands.
-const tabTo = async (user, target) => {
-  for (let step = 0; step < MAX_TABS && !target.matches(":focus"); step += 1) {
-    await user.tab();
-  }
-};
+const cardLink = (project) => screen.getByRole("link", { name: project.title });
+// The cards themselves: a card's stack is a list too, and its items are not cards.
+const cards = () =>
+  screen.getAllByRole("listitem").filter((item) => parentOf(item).getAttribute("aria-label") !== "Stack");
+const theCard = () => cards()[0];
 
-describe("Field-note cards", () => {
-  it("lists the cards in data order, each with the id note-<project id> and named by its title", () => {
-    // Arrange
-    const expectedIds = PROJECTS.map((project) => `note-${project.id}`);
-
-    // Act
-    withTheme(<Projects />);
-    const everyArticle = screen.getAllByRole("article");
-    const articles = everyArticle.slice(0, PROJECTS.length);
-
-    // Assert
-    expect(everyArticle).toHaveLength(PROJECTS.length + OPEN.length);
-    expect(articles.map((article) => article.getAttribute("id"))).toEqual(expectedIds);
-    articles.forEach((article, index) => expect(article).toHaveAccessibleName(PROJECTS[index].title));
-  });
-
-  it("gives every project title a real level-three heading", () => {
-    // Arrange
-    const titles = PROJECTS.map((project) => project.title);
-
-    // Act
-    withTheme(<Projects />);
-
-    // Assert
-    titles.forEach((title) =>
-      expect(screen.getByRole("heading", { level: 3, name: title })).toBeInTheDocument()
-    );
-  });
-
-  it("keeps every heading outside the toggle buttons", () => {
-    // Arrange
-    withTheme(<Projects />);
-
-    // Act
-    const buttons = screen.getAllByRole("button");
-
-    // Assert
-    expect(buttons.length).toBeGreaterThan(0);
-    buttons.forEach((button) => expect(within(button).queryByRole("heading")).not.toBeInTheDocument());
-  });
-
-  it("names each toggle by its project's title and points it at that project's note", () => {
-    // Arrange
-    withTheme(<Projects />);
-
-    // Act
-    const buttons = screen.getAllByRole("button");
-
-    // Assert: every project in the data has a note, so each has one toggle
-    expect(buttons).toHaveLength(PROJECTS.length);
-    buttons.forEach((button, index) => {
-      const project = PROJECTS[index];
-      expect(button).toHaveAccessibleName(new RegExp(`^(Read|Hide) the note on ${escapeRegExp(project.title)}$`));
-      expect(button).toHaveAttribute("aria-controls", `note-${project.id}-more`);
-    });
-  });
-
-  it("starts with the first card open and every other card closed", () => {
-    // Arrange
-    withTheme(<Projects />);
-
-    // Act
-    const expanded = screen.getAllByRole("button").map((button) => button.getAttribute("aria-expanded"));
-
-    // Assert
-    expect(PROJECTS[0].defaultOpen).toBe(true);
-    expect(expanded[0]).toBe("true");
-    expect(expanded.slice(1).every((value) => value === "false")).toBe(true);
-    expect(within(projectArticles()[0]).getByText("The outcome")).toBeVisible();
-    expect(within(projectArticles()[1]).getByText("The outcome")).not.toBeVisible();
-  });
-
-  it("opens and closes each note on its own by click, keeping focus on its button", async () => {
-    // Arrange: the buttons are found once; React keeps the same nodes
-    const user = userEvent.setup({ delay: null });
-    withTheme(<Projects />);
-    const buttons = PROJECTS.map((project) => toggleFor(project.title));
-    const expandedStates = () => buttons.map((button) => button.getAttribute("aria-expanded"));
-    const others = (states, index) => states.filter((value, other) => other !== index);
-
-    for (const [index, button] of buttons.entries()) {
-      const before = expandedStates();
-      const flipped = before[index] === "true" ? "false" : "true";
-
-      // Act: flip this note
-      await user.click(button);
-
-      // Assert: only this note changed, and focus stayed on its button
-      expect(button).toHaveAttribute("aria-expanded", flipped);
-      expect(others(expandedStates(), index)).toEqual(others(before, index));
-      expect(button).toHaveFocus();
-
-      // Act: flip it back
-      await user.click(button);
-
-      // Assert: every note is as it was
-      expect(expandedStates()).toEqual(before);
-      expect(button).toHaveFocus();
-    }
-  }, WHOLE_LIST_TIMEOUT_MS);
-
-  it("hides a closed note and shows an opened one", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Projects />);
-    const button = toggleFor(PROJECTS[1].title);
-    const outcome = within(projectArticles()[1]).getByText("The outcome");
-    expect(outcome).not.toBeVisible();
-
-    // Act
-    await user.click(button);
-
-    // Assert
-    expect(outcome).toBeVisible();
-  });
-
-  it.each([
-    ["Enter", "{Enter}"],
-    ["Space", " "],
-  ])("opens and closes a note with %s on its focused button", async (keyName, keys) => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Projects />);
-    const project = PROJECTS[1];
-    const button = toggleFor(project.title);
-    const outcome = within(projectArticles()[1]).getByText("The outcome");
-    await tabTo(user, button);
-
-    expect(button).toHaveFocus();
-
-    // Act: open it from the keyboard
-    await user.keyboard(keys);
-
-    // Assert
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(outcome).toBeVisible();
-    expect(button).toHaveFocus();
-
-    // Act: close it again
-    await user.keyboard(keys);
-
-    // Assert: closed, focus kept, and the first card untouched
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(outcome).not.toBeVisible();
-    expect(button).toHaveFocus();
-    expect(toggleFor(PROJECTS[0].title)).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("says what the toggle will do: read the note when closed, hide it when open", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    withTheme(<Projects />);
-    const button = toggleFor(PROJECTS[1].title);
-
-    // Act
-    await user.click(button);
-
-    // Assert
-    expect(button).toHaveAccessibleName(`Hide the note on ${PROJECTS[1].title}`);
-    expect(toggleFor(PROJECTS[2].title)).toHaveAccessibleName(`Read the note on ${PROJECTS[2].title}`);
-  });
-
-  it("marks a note as freshly opened only after its button is used, never on first paint", async () => {
-    // Arrange
-    const user = userEvent.setup();
-    const lead = PROJECTS[0];
-    const other = PROJECTS[1];
-    // The note's own opening tag, read from the card's markup.
-    const noteTag = (project) => {
-      const card = projectArticles()[PROJECTS.indexOf(project)];
-      return new RegExp(`<div[^>]*id="note-${project.id}-more"[^>]*>`).exec(card.innerHTML)[0];
-    };
-    withTheme(<Projects />);
-
-    // Assert: the lead's note is open on first paint and does not fade in
-    expect(lead.defaultOpen).toBe(true);
-    expect(noteTag(lead)).not.toContain("fresh");
-    expect(noteTag(other)).not.toContain("fresh");
-
-    // Act
-    await user.click(toggleFor(other.title));
-
-    // Assert: only the note whose button was used fades in
-    expect(noteTag(other)).toContain("fresh");
-    expect(noteTag(lead)).not.toContain("fresh");
-  });
-
-  it("opens whichever cards the data marks as open by default", () => {
-    // Arrange
-    const projects = [
-      { id: "first", title: "First Note", what: "The first one.", year: "2026", outcome: "Shipped." },
-      { id: "second", title: "Second Note", what: "The second one.", year: "2025", outcome: "Also shipped.", defaultOpen: true },
-    ];
-
-    // Act
-    withTheme(<Projects projects={projects} repos={[]} />);
-
-    // Assert
-    expect(toggleFor("First Note")).toHaveAttribute("aria-expanded", "false");
-    expect(toggleFor("Second Note")).toHaveAttribute("aria-expanded", "true");
-  });
-});
-
-describe("Field notes at the edges", () => {
-  it("shows the empty message, and no legend, when there are no projects", () => {
-    // Arrange
-    const projects = [];
-
-    // Act
-    withTheme(<Projects projects={projects} />);
-
-    // Assert
-    expect(screen.getByText(EMPTY_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "How to read a chart" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "In the open" })).toBeInTheDocument();
-  });
-
-  it("leaves the open-source block out when there are no repos", () => {
-    // Arrange
-    const repos = [];
-
-    // Act
-    withTheme(<Projects projects={[]} repos={repos} />);
-
-    // Assert
-    expect(screen.getByText(EMPTY_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "In the open" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("article")).not.toBeInTheDocument();
-  });
-
-  it("still renders the card of a project whose sketch names no chart, with no chart", () => {
-    // Arrange
-    const projects = [
-      {
-        id: "ghost",
-        title: "Ghost Chart",
-        what: "A project whose chart has not been drawn yet.",
-        year: "2026",
-        sketch: "no-such-chart",
-        outcome: "It still ships.",
-      },
-    ];
-
-    // Act
-    withTheme(<Projects projects={projects} repos={[]} />);
-
-    // Assert
-    expect(PLATES["no-such-chart"]).toBeUndefined();
-    expect(screen.getByRole("article", { name: "Ghost Chart" })).toHaveAttribute("id", "note-ghost");
-    expect(screen.getByRole("heading", { level: 3, name: "Ghost Chart" })).toBeInTheDocument();
-    expect(toggleFor("Ghost Chart")).toBeInTheDocument();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  });
-
-  it("renders a project with only a title, a one-line summary and a year as a card with no toggle", () => {
-    // The card's one-line summary is the `what` field; with no brief, decision,
-    // outcome or link there is no note, so the code draws no toggle.
-    // Arrange
-    const projects = [{ id: "bare", title: "Bare Note", what: "One line about the work.", year: "2024" }];
-
-    // Act
-    withTheme(<Projects projects={projects} repos={[]} />);
-
-    // Assert
-    expect(screen.getByRole("heading", { level: 3, name: "Bare Note" })).toBeInTheDocument();
-    expect(screen.getByText("One line about the work.")).toBeInTheDocument();
-    expect(screen.getByText("2024")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  });
-});
-
-describe("Cards set across their row", () => {
-  // Stand-in notes: one that takes a cell, the lead, and one with no chart.
-  const cell = (id) => ({ id, title: id, sketch: "lpr" });
-  const lead = (id) => ({ ...cell(id), defaultOpen: true });
-  const bare = (id) => ({ id, title: id });
-
-  // Walks the two-across grid as the browser fills it and counts the cells
-  // left empty: one each time a lone card is followed by a full row or the end.
-  const emptyCells = (projects, wide) => {
-    const walked = projects.reduce(
-      (seen, project) => {
-        const acrossTheRow = Boolean(project.defaultOpen) || !project.sketch || wide.has(project.id);
-        return acrossTheRow
-          ? { column: 0, empty: seen.empty + seen.column }
-          : { column: (seen.column + 1) % 2, empty: seen.empty };
-      },
-      { column: 0, empty: 0 }
-    );
-    return walked.empty + walked.column;
+/**
+ * Clicks a link and says whether the page left the click to the browser.
+ * jsdom cannot follow a link, so once the page has had its say the click is
+ * stopped here.
+ *
+ * @param {HTMLElement} link The link to click.
+ * @param {object=} init The click: a modifier key or a button.
+ * @returns {boolean} True when the browser would have followed the link itself.
+ */
+const clickAndWatch = (link, init) => {
+  const seen = [];
+  const watch = (event) => {
+    seen.push(!event.defaultPrevented);
+    event.preventDefault();
   };
+  document.addEventListener("click", watch);
+  fireEvent.click(link, init);
+  document.removeEventListener("click", watch);
+  return seen[0];
+};
+// The names an element and everything in it carry for a change of page.
+const namesIn = transitionNamesIn;
+// Every word a card puts in the page: its text, and each attribute that can hold words.
+const wordsOf = (root) =>
+  [root, ...elementsIn(root)]
+    .flatMap((node) => [...node.attributes])
+    .filter((attribute) => !WORDLESS_ATTRIBUTES.includes(attribute.name))
+    .map((attribute) => attribute.value)
+    .concat(root.textContent);
+
+describe("A project card's link", () => {
+  it("is the card's only link, named by the project's title", () => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+    const card = theCard();
+
+    // Assert
+    expect(within(card).getAllByRole("link")).toHaveLength(1);
+    expect(within(card).getByRole("link")).toHaveAccessibleName(project.title);
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("goes to the project's page under the folder the site is served from, in the same tab", () => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+
+    // Assert: a real address, so a new tab and a page with no script both work
+    expect(cardLink(project)).toHaveAttribute("href", `${BASENAME}${workPath(project.slug)}`);
+    expect(cardLink(project)).toHaveAttribute("href", "/logicloomer-website/work/mcp-gateway/");
+    expect(cardLink(project)).not.toHaveAttribute("target");
+  });
+
+  it("sits in a heading, level three unless the page asks for another", () => {
+    // Arrange
+    const ui = (
+      <>
+        <ProjectCard project={GATEWAY} place="selected" />
+        <ProjectCard project={SALES} place="hero" heading="h2" />
+      </>
+    );
+
+    // Act
+    draw(ui);
+
+    // Assert
+    expect(screen.getByRole("heading", { level: 3, name: GATEWAY.title })).toContainElement(cardLink(GATEWAY));
+    expect(screen.getByRole("heading", { level: 2, name: SALES.title })).toContainElement(cardLink(SALES));
+  });
+
+  it("takes an id from where the card sits, so the same project drawn twice has two ids", () => {
+    // Arrange
+    const ui = (
+      <>
+        <ProjectCard project={GATEWAY} place="selected" />
+        <ProjectCard project={GATEWAY} place="all" />
+      </>
+    );
+
+    // Act
+    draw(ui);
+    const ids = screen.getAllByRole("link", { name: GATEWAY.title }).map((link) => link.id);
+
+    // Assert
+    expect(ids).toEqual(["card-selected-mcp-gateway", "card-all-mcp-gateway"]);
+  });
+});
+
+describe("Opening a project card", () => {
+  it("opens the project's page with a morph, and says which link to return to", () => {
+    // Arrange
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+    const link = cardLink(GATEWAY);
+
+    // Act
+    const leftToTheBrowser = clickAndWatch(link);
+
+    // Assert
+    expect(leftToTheBrowser).toBe(false);
+    expect(mockOpen).toHaveBeenCalledTimes(1);
+    expect(mockOpen).toHaveBeenCalledWith(workPath(GATEWAY.slug), { morph: true, focusId: link.id });
+  });
+
+  it("opens from the keyboard with Enter on the focused link", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+
+    // Act
+    await user.tab();
+    await user.keyboard("{Enter}");
+
+    // Assert: one tab stop, and Enter follows it
+    expect(cardLink(GATEWAY)).toHaveFocus();
+    expect(mockOpen).toHaveBeenCalledWith(workPath(GATEWAY.slug), { morph: true, focusId: "card-selected-mcp-gateway" });
+  });
 
   it.each([
-    ["no cards", [], []],
-    ["an even run", [cell("a"), cell("b")], []],
-    ["an odd run", [cell("a"), cell("b"), cell("c")], ["c"]],
-    ["a single card", [cell("a")], ["a"]],
-    ["an even run after the lead", [lead("l"), cell("a"), cell("b")], []],
-    ["an odd run after the lead", [lead("l"), cell("a")], ["a"]],
-    ["an even run before a card with no chart", [cell("a"), cell("b"), bare("x")], []],
-    ["an odd run before a card with no chart", [cell("a"), bare("x"), cell("b"), cell("c")], ["a"]],
-    ["two odd runs", [cell("a"), bare("x"), cell("b")], ["a", "b"]],
-    ["only cards that are across the row already", [lead("l"), bare("x")], []],
-  ])("picks out each card left alone on its row: %s", (what, projects, expected) => {
+    ["the control key", { ctrlKey: true }],
+    ["the command key", { metaKey: true }],
+    ["the shift key", { shiftKey: true }],
+    ["the alt key", { altKey: true }],
+    ["the middle button", { button: 1 }],
+  ])("leaves a click with %s to the browser, which opens the address itself", (what, click) => {
     // Arrange
-    const before = emptyCells(projects, new Set());
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+    const card = theCard();
 
     // Act
-    const wide = aloneOnTheirRow(projects);
+    const leftToTheBrowser = clickAndWatch(cardLink(GATEWAY), click);
 
     // Assert
-    expect([...wide]).toEqual(expected);
-    expect(before).toBe(expected.length);
-    expect(emptyCells(projects, wide)).toBe(0);
+    expect(leftToTheBrowser).toBe(true);
+    expect(mockOpen).not.toHaveBeenCalled();
+    expect(namesIn(card)).toEqual([]);
   });
 
-  it("draws the card left alone on its row the way it draws the lead, across the row", () => {
+  it("names its chart and its title for the change of page while it opens, and at no other time", async () => {
     // Arrange
-    const projects = [lead("l"), cell("a"), cell("b"), cell("c")];
-    // The class a card's list item is styled with: one for a card set across
-    // the row, another for a card in a cell.
-    const stylingOf = (title) =>
-      screen.getAllByRole("listitem").find((item) => within(item).queryByRole("article", { name: title })).className;
+    const whileOpening = [];
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+    const card = theCard();
+    mockOpen.mockImplementation(() => whileOpening.push(namesIn(card)));
+    const atRest = namesIn(card);
 
     // Act
-    withTheme(<Projects projects={projects} repos={[]} />);
+    fireEvent.click(cardLink(GATEWAY));
 
     // Assert
-    expect(stylingOf("c")).toBe(stylingOf("l"));
-    expect(stylingOf("a")).toBe(stylingOf("b"));
-    expect(stylingOf("a")).not.toBe(stylingOf("l"));
+    expect(atRest).toEqual([]);
+    expect(whileOpening).toEqual([[transitionName("plate", GATEWAY.slug), transitionName("title", GATEWAY.slug)]]);
+    await waitFor(() => expect(namesIn(card)).toEqual([]));
   });
 
-  it("leaves no empty cell in the page's own field notes", () => {
+  it("names the chart's own box and the title's own words, the two parts the project's page shares", () => {
+    // Arrange
+    const named = {};
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+    const card = theCard();
+    mockOpen.mockImplementation(() => {
+      named.plate = partNamed(card, transitionName("plate", GATEWAY.slug));
+      named.title = partNamed(card, transitionName("title", GATEWAY.slug));
+    });
+
+    // Act
+    fireEvent.click(cardLink(GATEWAY));
+
+    // Assert
+    expect(named.plate).toContainElement(within(card).getByRole("img", { name: PLATES[GATEWAY.plate].label }));
+    expect(named.title).toHaveTextContent(GATEWAY.title);
+    expect(cardLink(GATEWAY)).toContainElement(named.title);
+  });
+
+  it("names only the card that was clicked when the page draws the same project twice", () => {
+    // Arrange: a doubled name would stop the whole change of page
+    const whileOpening = [];
+    draw(
+      <>
+        <ProjectCard project={GATEWAY} place="selected" />
+        <ProjectCard project={GATEWAY} place="all" />
+      </>
+    );
+    const [first, second] = cards();
+    mockOpen.mockImplementation(() => whileOpening.push({ first: namesIn(first), second: namesIn(second) }));
+
+    // Act
+    fireEvent.click(within(second).getByRole("link"));
+
+    // Assert
+    expect(whileOpening).toHaveLength(1);
+    expect(whileOpening[0].first).toEqual([]);
+    expect(whileOpening[0].second).toHaveLength(2);
+    expect(new Set(whileOpening[0].second).size).toBe(2);
+  });
+
+  it("opens plainly where the page asks for no morph, and names no part for the change of page", () => {
+    // Arrange
+    const whileOpening = [];
+    draw(<ProjectCard project={GATEWAY} place="next" morph={false} />);
+    const card = theCard();
+    const link = cardLink(GATEWAY);
+    mockOpen.mockImplementation(() => whileOpening.push(namesIn(card)));
+
+    // Act
+    const leftToTheBrowser = clickAndWatch(link);
+
+    // Assert
+    expect(leftToTheBrowser).toBe(false);
+    expect(mockOpen).toHaveBeenCalledTimes(1);
+    expect(mockOpen).toHaveBeenCalledWith(workPath(GATEWAY.slug), { morph: false, focusId: "card-next-mcp-gateway" });
+    expect(whileOpening).toEqual([[]]);
+    expect(namesIn(card)).toEqual([]);
+    expect(link).toHaveAttribute("href", `${BASENAME}${workPath(GATEWAY.slug)}`);
+  });
+
+  it("takes the names off again when the page could not be opened", async () => {
+    // Arrange
+    draw(<ProjectCard project={GATEWAY} place="selected" />);
+    const card = theCard();
+    const refusal = new TypeError("Refused on purpose in this test.");
+    mockOpen.mockImplementation(() => {
+      throw refusal;
+    });
+    const thrown = [];
+    const onError = (event) => {
+      thrown.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+
+    // Act
+    fireEvent.click(cardLink(GATEWAY));
+    window.removeEventListener("error", onError);
+
+    // Assert: the failure is not swallowed, and no name is left behind
+    expect(thrown.length).toBeGreaterThan(0);
+    thrown.forEach((error) => expect(error).toBe(refusal));
+    await waitFor(() => expect(namesIn(card)).toEqual([]));
+  });
+});
+
+describe("What a project card shows", () => {
+  it("shows the project's domain with its icon as decoration, and its year", () => {
+    // Arrange
+    const project = GATEWAY;
+    const domain = categoryOf(project.category);
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+    const card = theCard();
+    const label = within(card).getByText(domain.label);
+
+    // Assert
+    expect(within(card).getByText(project.year)).toBeInTheDocument();
+    expect(within(label).getByRole("img", { hidden: true })).toHaveAttribute("aria-hidden", "true");
+    expect(within(label).getByRole("img", { hidden: true })).toHaveAttribute("data-icon", domain.icon);
+  });
+
+  it("shows the one-line use case", () => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+
+    // Assert
+    expect(screen.getByText(project.useCase)).toBeInTheDocument();
+  });
+
+  it("shows the project's one figure where it has one", () => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+
+    // Assert
+    expect(project.figure).toBe("25 tools live");
+    expect(screen.getByText("25 tools live")).toBeInTheDocument();
+  });
+
+  it("shows no figure, and no place held for one, where the project has none", () => {
+    // Arrange
+    const project = SALES;
+    const everyFigure = PROJECTS.map((each) => each.figure).filter(Boolean);
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+    const card = theCard();
+
+    // Assert
+    expect(project.figure).toBeUndefined();
+    expect(elementsIn(card, ".figure")).toEqual([]);
+    everyFigure.forEach((figure) => expect(within(card).queryByText(figure)).not.toBeInTheDocument());
+  });
+
+  it("shows the first four of a longer stack, each by name", () => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+    const stack = within(screen.getByRole("list", { name: "Stack" })).getAllByRole("listitem");
+
+    // Assert
+    expect(project.stack.length).toBeGreaterThan(STACK_ON_CARD);
+    expect(stack.map((item) => item.textContent)).toEqual(project.stack.slice(0, STACK_ON_CARD));
+  });
+
+  it("never shows more than four of a stack, on any project's card", () => {
     // Arrange
     const projects = PROJECTS;
 
     // Act
-    const wide = aloneOnTheirRow(projects);
+    draw(projects.map((project) => <ProjectCard key={project.slug} project={project} place="all" />));
+    const counts = screen.getAllByRole("list", { name: "Stack" }).map((list) => within(list).getAllByRole("listitem").length);
 
     // Assert
-    expect(emptyCells(projects, wide)).toBe(0);
-    wide.forEach((id) => expect(projects.map((project) => project.id)).toContain(id));
+    expect(counts.length).toBeGreaterThan(0);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(STACK_ON_CARD);
   });
 
-  it("does not change the list it is given", () => {
+  it("draws the project's chart, named by the chart's label", () => {
     // Arrange
-    const projects = Object.freeze([cell("a"), bare("x"), cell("b")].map(Object.freeze));
+    const project = GATEWAY;
 
     // Act
-    const pick = () => aloneOnTheirRow(projects);
+    draw(<ProjectCard project={project} place="selected" />);
 
     // Assert
-    expect(pick).not.toThrow();
-    expect(projects.map((project) => project.id)).toEqual(["a", "x", "b"]);
+    expect(screen.getByRole("img", { name: PLATES[project.plate].label })).toBeInTheDocument();
+  });
+
+  it("is a card of words alone where the project has no chart", () => {
+    // Arrange
+    const project = BLEND;
+
+    // Act
+    draw(<ProjectCard project={project} place="venture" />);
+
+    // Assert
+    expect(project.plate).toBeUndefined();
+    expect(cardLink(project)).toHaveAttribute("href", `${BASENAME}${workPath(project.slug)}`);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("still opens, with no chart, when the chart it names has not been drawn", () => {
+    // Arrange
+    const project = { ...GATEWAY, plate: "no-such-chart" };
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />);
+    fireEvent.click(cardLink(project));
+
+    // Assert
+    expect(PLATES["no-such-chart"]).toBeUndefined();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(mockOpen).toHaveBeenCalledWith(workPath(project.slug), { morph: true, focusId: "card-selected-mcp-gateway" });
+  });
+
+  it("draws a project that has only the fields every project has", () => {
+    // Arrange
+    const project = { slug: "bare", title: "Bare Project", category: "data", useCase: "One line about the work.", stack: [] };
+
+    // Act
+    draw(<ProjectCard project={project} place="all" />);
+    const card = theCard();
+
+    // Assert
+    expect(cardLink(project)).toHaveAttribute("href", `${BASENAME}/work/bare/`);
+    expect(within(card).getByText("One line about the work.")).toBeInTheDocument();
+    expect(within(card).getByText(categoryOf("data").label)).toBeInTheDocument();
+    expect(within(card).queryByRole("list", { name: "Stack" })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it.each(MODES)("draws the same card in the %s theme", (mode) => {
+    // Arrange
+    const project = GATEWAY;
+
+    // Act
+    draw(<ProjectCard project={project} place="selected" />, mode);
+
+    // Assert
+    expect(cardLink(project)).toHaveAttribute("href", `${BASENAME}${workPath(project.slug)}`);
+    expect(screen.getByText(project.useCase)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: PLATES[project.plate].label })).toBeInTheDocument();
   });
 });
 
-describe("Open-source cards", () => {
-  it("gives each card exactly one link, named by its title, opening safely in a new tab", () => {
-    // Arrange
-    withTheme(<Projects />);
+describe("A project card and hostile data", () => {
+  let alertSpy;
 
-    // Act
-    const articles = openArticles();
-
-    // Assert
-    expect(articles).toHaveLength(OPEN.length);
-    articles.forEach((article, index) => {
-      const repo = OPEN[index];
-      const links = within(article).getAllByRole("link");
-      expect(links).toHaveLength(1);
-      expect(links[0]).toHaveAccessibleName(repoLinkName(repo.title));
-      expect(links[0]).toHaveAttribute("href", repo.href);
-      expect(links[0]).toHaveAttribute("target", "_blank");
-      expect(links[0].getAttribute("rel").split(/\s+/)).toEqual(expect.arrayContaining(["noreferrer", "noopener"]));
-    });
+  beforeEach(() => {
+    alertSpy = jest.spyOn(window, "alert").mockImplementation(() => {});
   });
 
-  it("draws each open-source card's chart, named by the chart's label", () => {
-    // Arrange
-    withTheme(<Projects />);
-
-    // Act
-    const articles = openArticles();
-
-    // Assert
-    articles.forEach((article, index) =>
-      expect(within(article).getByRole("img")).toHaveAccessibleName(PLATES[OPEN[index].sketch].label)
-    );
+  afterEach(() => {
+    alertSpy.mockRestore();
   });
 
-  it("renders an open-source card with no chart when its entry names none", () => {
+  it("draws markup in a project's words as the characters it is", () => {
     // Arrange
-    const repos = [
-      { id: "plain", title: "Plain Repo", line: "A build with no chart yet.", href: "https://github.com/impravin22/plain" },
-    ];
+    const project = {
+      slug: "hostile",
+      title: "<img src=x onerror=alert(1)>",
+      category: "agents",
+      year: "<script>alert(2)</script>",
+      useCase: "<script>alert(3)</script>",
+      figure: '"><svg onload=alert(4)>',
+      stack: ["<b>bold</b>"],
+    };
 
     // Act
-    withTheme(<Projects projects={[]} repos={repos} />);
+    draw(<ProjectCard project={project} place="all" />);
 
     // Assert
-    expect(screen.getByRole("link", { name: repoLinkName("Plain Repo") })).toBeInTheDocument();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: project.title })).toBeInTheDocument();
+    expect(screen.getByText(project.useCase)).toBeInTheDocument();
+    expect(screen.getByText(project.figure)).toBeInTheDocument();
+    expect(screen.getByText("<b>bold</b>")).toBeInTheDocument();
+    expect(document.images).toHaveLength(0);
+    expect(elementsIn(document.body, "script, b, [onerror], [onload]")).toEqual([]);
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a script address", SCRIPT_ADDRESS],
+    ["a path that climbs out of the site", "../../elsewhere"],
+    ["another site", "//elsewhere.example/work"],
+    ["markup", '"><img src=x onerror=alert(1)>'],
+    ["nothing", ""],
+    ["a value that is not text", { toString: () => "mcp-gateway" }],
+  ])("draws no card, and so no link, for a project whose slug is %s", (what, slug) => {
+    // Arrange
+    const project = { ...GATEWAY, slug };
+
+    // Act
+    draw(<ProjectCard project={project} place="all" />);
+
+    // Assert
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(elementsIn(document.body, "li")).toEqual([]);
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("draws the card of a project filed under a domain the page does not have, with no domain", () => {
+    // Arrange
+    const project = { ...GATEWAY, category: "__proto__" };
+
+    // Act
+    draw(<ProjectCard project={project} place="all" />);
+
+    // Assert
+    expect(cardLink(project)).toBeInTheDocument();
+    expect(screen.queryByText(categoryOf(GATEWAY.category).label)).not.toBeInTheDocument();
+    expect(screen.getByText(project.year)).toBeInTheDocument();
   });
 });
 
 describe("The owner's wording", () => {
-  it("shows the Marketing Operations note and never the text GMA anywhere on the page", () => {
+  it("puts no internal name in any card's text or attributes", () => {
     // Arrange
-    const ui = <Main />;
+    const projects = PROJECTS;
 
     // Act
-    render(ui);
+    const view = draw(projects.map((project) => <ProjectCard key={project.slug} project={project} place="all" />));
+    const words = wordsOf(view.container);
+    const found = INTERNAL_NAMES.flatMap((name) => words.filter((text) => name.test(text)));
 
     // Assert
+    expect(screen.getAllByRole("link")).toHaveLength(projects.length);
     expect(screen.getByRole("heading", { level: 3, name: "Marketing Operations" })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/GMA/);
-    screen
-      .getAllByRole("img", { hidden: true })
-      .forEach((image) => expect(image.getAttribute("aria-label")).not.toMatch(/GMA/));
+    expect(INTERNAL_NAMES.length).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+  });
+
+  it("would catch an internal name, in text or in an attribute", () => {
+    // Arrange
+    const project = { ...GATEWAY, title: "The ORB platform", useCase: "Built on Acmeworks." };
+
+    // Act
+    const view = draw(<ProjectCard project={project} place="all" />);
+    const words = wordsOf(view.container);
+    const found = MADE_UP_NAMES.filter((name) => words.some((text) => name.test(text)));
+
+    // Assert
+    expect(found).toEqual([MADE_UP_NAMES[0], MADE_UP_NAMES[2]]);
+  });
+});
+
+describe("Open-source cards", () => {
+  it("are the same card: one link each, to the project's own page, in the same tab", () => {
+    // Arrange
+    const open = inCategory("open");
+
+    // Act
+    draw(open.map((project) => <ProjectCard key={project.slug} project={project} place="open" />));
+    const drawn = cards();
+
+    // Assert
+    expect(open.length).toBeGreaterThan(0);
+    expect(drawn).toHaveLength(open.length);
+    drawn.forEach((card, index) => {
+      const links = within(card).getAllByRole("link");
+      expect(links).toHaveLength(1);
+      expect(links[0]).toHaveAccessibleName(open[index].title);
+      expect(links[0]).toHaveAttribute("href", `${BASENAME}${workPath(open[index].slug)}`);
+      expect(links[0]).toHaveAttribute("id", `card-open-${open[index].slug}`);
+      expect(links[0]).not.toHaveAttribute("target");
+    });
+  });
+
+  it("draw each build's chart, named by the chart's label", () => {
+    // Arrange
+    const open = inCategory("open");
+
+    // Act
+    draw(open.map((project) => <ProjectCard key={project.slug} project={project} place="open" />));
+
+    // Assert
+    open.forEach((project) =>
+      expect(screen.getByRole("img", { name: PLATES[project.plate].label })).toBeInTheDocument()
+    );
+  });
+
+  it("open with the same morph as every other card", () => {
+    // Arrange
+    const [project] = inCategory("open");
+    draw(<ProjectCard project={project} place="open" />);
+
+    // Act
+    fireEvent.click(cardLink(project));
+
+    // Assert
+    expect(mockOpen).toHaveBeenCalledWith(workPath(project.slug), { morph: true, focusId: `card-open-${project.slug}` });
   });
 });

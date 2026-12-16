@@ -6,6 +6,12 @@ import { role } from "./_dossier";
 // A driveable agent-orchestration sandbox. Pick a request, watch it route
 // through the router to a specialist and a tool and back, with a streamed
 // trace of the router's decision. Deterministic and scripted, no backend.
+//
+// It is drawn on the "field" surface, in the dark theme and the light one.
+// The accent has three jobs here and a token for each, so each reads on a
+// pale ground as well as a dark one: `pine` is a fill, with `onPine` the type
+// on it; `accentEdge` is line work (a pressed control's edge, the route a
+// request takes); `accent` is text.
 
 const N = {
   request: { x: 16, y: 131, w: 90, h: 38, label: "Request" },
@@ -110,9 +116,9 @@ const Bar = styled.div`
 const Toggle = styled.button`
   font-family: ${(p) => p.theme.mono};
   font-size: ${(p) => p.theme.type.code.size};
-  color: ${(p) => (p.$on ? p.theme.paper : p.theme.stone)};
+  color: ${(p) => (p.$on ? p.theme.onPine : p.theme.stone)};
   background: ${(p) => (p.$on ? p.theme.pine : p.theme.paper)};
-  border: 1px solid ${(p) => (p.$on ? p.theme.pine : p.theme.hair)};
+  border: 1px solid ${(p) => (p.$on ? p.theme.accentEdge : p.theme.hair)};
   border-radius: ${(p) => p.theme.radius};
   position: relative;
   min-height: ${(p) => p.theme.layout.controlPlate};
@@ -133,7 +139,7 @@ const Toggle = styled.button`
   }
 
   &:hover {
-    border-color: ${(p) => p.theme.pine};
+    border-color: ${(p) => p.theme.accentEdge};
   }
 `;
 
@@ -147,9 +153,9 @@ const Chips = styled.div`
 const Chip = styled.button`
   font-family: ${(p) => p.theme.mono};
   font-size: ${(p) => p.theme.type.code.size};
-  color: ${(p) => (p.$active ? p.theme.paper : p.theme.ink)};
+  color: ${(p) => (p.$active ? p.theme.onPine : p.theme.ink)};
   background: ${(p) => (p.$active ? p.theme.pine : p.theme.card)};
-  border: 1px solid ${(p) => (p.$active ? p.theme.pine : p.theme.hair)};
+  border: 1px solid ${(p) => (p.$active ? p.theme.accentEdge : p.theme.hair)};
   border-radius: ${(p) => p.theme.radius};
   position: relative;
   min-height: ${(p) => p.theme.layout.controlPlate};
@@ -169,7 +175,7 @@ const Chip = styled.button`
   }
 
   &:hover {
-    border-color: ${(p) => p.theme.pine};
+    border-color: ${(p) => p.theme.accentEdge};
   }
 `;
 
@@ -196,9 +202,11 @@ const Form = styled.form`
   button {
     font-family: ${(p) => p.theme.mono};
     font-size: ${(p) => p.theme.type.code.size};
-    color: ${(p) => p.theme.paper};
+    color: ${(p) => p.theme.onPine};
     background: ${(p) => p.theme.pine};
     border: 0;
+    /* the fill has no edge of its own on a pale ground, so it is given one */
+    box-shadow: inset 0 0 0 1px ${(p) => p.theme.accentEdge};
     border-radius: ${(p) => p.theme.radius};
     min-height: ${(p) => p.theme.layout.controlPlate};
     padding: 0 ${(p) => p.theme.space.md};
@@ -238,20 +246,24 @@ const Stage = styled.div`
     fill: none;
     stroke: ${(p) => p.theme.hair};
     stroke-width: 1.4;
-    transition: stroke 0.25s ${(p) => p.theme.ease}, stroke-width 0.25s ${(p) => p.theme.ease};
+    transition:
+      stroke ${(p) => p.theme.dur.short} ${(p) => p.theme.ease},
+      stroke-width ${(p) => p.theme.dur.short} ${(p) => p.theme.ease};
   }
   .edge.on {
-    stroke: ${(p) => p.theme.pine};
+    stroke: ${(p) => p.theme.accentEdge};
     stroke-width: 2;
   }
   .node rect {
     fill: ${(p) => p.theme.card};
     stroke: ${(p) => p.theme.hair};
     stroke-width: 1.4;
-    transition: stroke 0.25s ${(p) => p.theme.ease}, stroke-width 0.25s ${(p) => p.theme.ease};
+    transition:
+      stroke ${(p) => p.theme.dur.short} ${(p) => p.theme.ease},
+      stroke-width ${(p) => p.theme.dur.short} ${(p) => p.theme.ease};
   }
   .node.on rect {
-    stroke: ${(p) => p.theme.pine};
+    stroke: ${(p) => p.theme.accentEdge};
     stroke-width: 2;
   }
   .node.answer.on rect {
@@ -264,10 +276,10 @@ const Stage = styled.div`
     fill: ${(p) => p.theme.ink};
   }
   .node.answer.on text {
-    fill: ${(p) => p.theme.paper};
+    fill: ${(p) => p.theme.onPine};
   }
   .packet {
-    fill: ${(p) => p.theme.pine};
+    fill: ${(p) => p.theme.accentEdge};
   }
 `;
 
@@ -292,7 +304,7 @@ const Trace = styled.div`
   min-height: calc(6 * 1.7em);
 
   .line b {
-    color: ${(p) => p.theme.pine};
+    color: ${(p) => p.theme.accent};
     font-weight: 500;
   }
   .caret {

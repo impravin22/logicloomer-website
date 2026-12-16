@@ -1,35 +1,26 @@
 import React from "react";
 import styled from "styled-components";
 import { Shell, role, NewTab } from "./_dossier";
-import { CV_URL, MAP_URL, GITHUB_URL, GITLAB_URL } from "./site";
+import { Mark, useSiteLinks } from "./Navigation";
+import { CV_URL, MAP_URL, GITHUB_URL, GITLAB_URL, siteHref } from "./site";
+import { ABOUT_PATH, CONTACT_ID, HOME_PATH, LAB_PATH, WORK_ID } from "../navigation/routes";
+import { inApp } from "../navigation/viewTransition";
 
-// One short block: the wordmark and the page's own links, then the legal line.
+// A mast: the wordmark over the site's links, then the legal line.
 const FootRoot = styled.footer`
   margin-top: ${(p) => p.theme.gap.l};
   padding-block: ${(p) => p.theme.space["2xl"]};
 `;
 
-const Top = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: ${(p) => p.theme.space.lg} ${(p) => p.theme.space["2xl"]};
-`;
-
-const Mark = styled.a`
-  font-family: ${(p) => p.theme.grot};
-  ${role("title")}
-  color: ${(p) => p.theme.ink};
-  display: inline-flex;
-  align-items: center;
-  min-height: ${(p) => p.theme.layout.control};
+const FootMark = styled(Mark)`
+  ${role("section")}
 `;
 
 const Links = styled.nav`
   display: flex;
   flex-wrap: wrap;
   gap: 0 ${(p) => p.theme.space.lg};
+  margin-top: ${(p) => p.theme.space.md};
   color: ${(p) => p.theme.stone};
 
   a {
@@ -40,6 +31,16 @@ const Links = styled.nav`
   }
   a:hover {
     color: ${(p) => p.theme.ink};
+  }
+  a:active {
+    color: ${(p) => p.theme.accent};
+  }
+  /* where the reader is, shown by a rule under the word as well as by colour */
+  a[aria-current] {
+    color: ${(p) => p.theme.ink};
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.32em;
   }
 `;
 
@@ -53,17 +54,38 @@ const Legal = styled.div`
   color: ${(p) => p.theme.stone2};
 `;
 
-const Footer = () => (
-  <FootRoot>
-    <Shell>
-      <Top>
-        <Mark href="#top" aria-label="Pravy, back to the top">
+/**
+ * The footer: the wordmark over the site's links, the lab among them, then
+ * the legal line. Draw it inside the router.
+ *
+ * @returns {React.ReactElement}
+ */
+const Footer = () => {
+  const { atHome, toTop, toSection, toPage, currentAt } = useSiteLinks();
+
+  return (
+    <FootRoot>
+      <Shell>
+        <FootMark
+          href={siteHref(HOME_PATH)}
+          aria-label={atHome ? "Pravy, back to the top" : "Pravy, home"}
+          onClick={inApp(toTop)}
+        >
           pravy.
-        </Mark>
+        </FootMark>
         <Links aria-label="Footer">
-          <a href="#work">Work</a>
-          <a href="#about">About</a>
-          <a href="#contact">Contact</a>
+          <a href={siteHref(`${HOME_PATH}#${WORK_ID}`)} onClick={inApp(() => toSection(WORK_ID))}>
+            Work
+          </a>
+          <a href={siteHref(ABOUT_PATH)} aria-current={currentAt(ABOUT_PATH)} onClick={inApp(() => toPage(ABOUT_PATH))}>
+            About
+          </a>
+          <a href={siteHref(`${HOME_PATH}#${CONTACT_ID}`)} onClick={inApp(() => toSection(CONTACT_ID))}>
+            Contact
+          </a>
+          <a href={siteHref(LAB_PATH)} aria-current={currentAt(LAB_PATH)} onClick={inApp(() => toPage(LAB_PATH))}>
+            Lab
+          </a>
           <a href={MAP_URL}>Map</a>
           <a href={CV_URL} target="_blank" rel="noreferrer noopener">
             CV
@@ -78,13 +100,13 @@ const Footer = () => (
             <NewTab />
           </a>
         </Links>
-      </Top>
-      <Legal>
-        <span>© 2026 Pravy Chittem</span>
-        <span>Taipei, Taiwan</span>
-      </Legal>
-    </Shell>
-  </FootRoot>
-);
+        <Legal>
+          <span>© 2026 Pravy Chittem</span>
+          <span>Taipei, Taiwan</span>
+        </Legal>
+      </Shell>
+    </FootRoot>
+  );
+};
 
 export default Footer;

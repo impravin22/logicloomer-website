@@ -1,6 +1,6 @@
 // Shared primitives: one wide container on a twelve-column grid, type roles,
-// an underlined link, the page's two buttons, and the surfaces a chart or a
-// field sits on.
+// an underlined link, the way back at the top of a page, the page's two
+// buttons, and the surfaces a chart or a field sits on.
 import React from "react";
 import styled, { css, ThemeProvider } from "styled-components";
 
@@ -79,6 +79,25 @@ export const Lnk = styled.a`
   }
 `;
 
+// The way back at the top of a page: a small link, an arrow beside its
+// words, tall enough to press.
+export const Back = styled.a`
+  ${role("small")}
+  display: inline-flex;
+  align-items: center;
+  gap: ${(p) => p.theme.space.xs};
+  min-height: ${(p) => p.theme.layout.control};
+  color: ${(p) => p.theme.stone};
+  transition: color ${(p) => p.theme.dur.micro} ${(p) => p.theme.ease};
+
+  &:hover {
+    color: ${(p) => p.theme.ink};
+  }
+  &:active {
+    color: ${(p) => p.theme.accent};
+  }
+`;
+
 // What the page's two buttons share: a pill tall enough to press. A label
 // too long for a narrow screen wraps inside it; it is never cut off when the
 // reader sets the text larger.
@@ -100,15 +119,19 @@ const pill = css`
   }
 `;
 
-// The page's filled button: a pill in the accent.
+// The page's filled button: a pill in the accent's fill. The fill, its edge
+// and its hover each have a token of their own, so the lime stays a fill in
+// the light theme, where the accent itself is a dark green for text and line
+// work, and the button still has an edge that shows on a pale ground.
 export const Primary = styled.a`
   ${pill}
-  background: ${(p) => p.theme.accent};
+  background: ${(p) => p.theme.accentFill};
+  box-shadow: inset 0 0 0 1px ${(p) => p.theme.accentEdge};
   color: ${(p) => p.theme.onPine};
   transition: background-color ${(p) => p.theme.dur.short} ${(p) => p.theme.ease};
 
   &:hover {
-    background: ${(p) => p.theme.accentSoft};
+    background: ${(p) => p.theme.accentFillSoft};
   }
 `;
 

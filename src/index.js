@@ -1,30 +1,18 @@
-import React from 'react'
-import App from './App'
-// import reportWebVitals from './reportWebVitals';
-// import '../node_modules/normalize.css'
-import "normalize.css"
-import { createRoot } from 'react-dom/client';
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import "normalize.css";
+import App from "./App";
+import { BASENAME } from "./navigation/routes";
 
-import { HashRouter } from 'react-router-dom'
+// Every page has a real address under the folder the site is published in
+// (the home page, /work/<slug>/, /about/, /lab/). The build writes a copy of
+// index.html at each one (scripts/assemble-site.js), since the host has no
+// rewrites, and this router reads the address the reader arrived at.
+const root = createRoot(document.getElementById("root"));
 
-
-// From react 18 we should use createRoot instead of ReactDOM
-const container = document.getElementById('root');
-const root = createRoot(container); // createRoot(container!) if you use TypeScript
-root.render(<HashRouter>
-  <App />
-</HashRouter>);
-
-// ReactDOM.render(
-//   <React.StrictMode>
-//     <BrowserRouter>
-//       <App />
-//     </BrowserRouter>
-//   </React.StrictMode>,
-//   document.getElementById('root')
-// )
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-// reportWebVitals();
+root.render(
+  <BrowserRouter basename={BASENAME}>
+    <App />
+  </BrowserRouter>
+);

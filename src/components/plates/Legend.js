@@ -36,9 +36,10 @@ const List = styled.ul`
     fill: ${(p) => p.theme.paper};
     stroke-dasharray: 4 3;
   }
+  /* the deciding node's mark takes the outline the charts give that node */
   .mark.lit {
     fill: ${(p) => p.theme.pine};
-    stroke: ${(p) => p.theme.hair};
+    stroke: ${(p) => p.theme.surfaces.well.litEdge};
   }
   .lid {
     fill: none;

@@ -1,242 +1,232 @@
-import React, { useState } from "react";
-import styled, { css, keyframes } from "styled-components";
-import { Lnk, role, NewTab } from "../_dossier";
+import React, { useRef } from "react";
+import styled from "styled-components";
+import { role } from "../_dossier";
 import { Plate } from "../plates/Plate";
-import { PLATES } from "../plates/specs";
+import { plateFor } from "../plates/specs";
+import Icon from "../ui/Icon";
+import StackLogos from "../ui/StackLogos";
+import { isSlug, transitionName, workPath } from "../../navigation/routes";
+import { inApp, useSiteNavigation } from "../../navigation/viewTransition";
+import { siteHref } from "../site";
+import { categoryOf } from "./projects";
 
-const noteIn = keyframes`
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-`;
+// How many of a project's stack a card shows.
+const STACK_ON_CARD = 4;
+// The parts of a card that grow into the project's page.
+const MORPH_PARTS = Object.freeze(["plate", "title"]);
 
-// Three shapes of one card:
-//   default  the plate, then the text, in one grid cell
-//   $lead    the featured case: plate and text side by side across the row
-//   $coda    a project with no plate: set in type across the row
+// One project as one link. The link is in the title and is stretched over
+// the whole card, so the card is one tab stop and the whole of it can be
+// pressed. Only transform and opacity move: the card lifts and its rim
+// lights under a pointer, and neither happens for a reader who asked for
+// less motion. The focus ring goes round the card, at once.
 const Item = styled.li`
+  position: relative;
   list-style: none;
   min-width: 0;
-  ${(p) =>
-    (p.$lead || p.$coda) &&
-    css`
-      grid-column: 1 / -1;
-    `}
+  display: flex;
+  flex-direction: column;
+  background: ${(p) => p.theme.card};
+  border: 1px solid ${(p) => p.theme.hair};
+  border-radius: ${(p) => p.theme.radiusPlate};
+  transition: transform ${(p) => p.theme.dur.short} ${(p) => p.theme.ease};
+
+  /* the rim, lit: drawn over the border and faded in */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid ${(p) => p.theme.accent};
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity ${(p) => p.theme.dur.short} ${(p) => p.theme.ease};
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(calc(-1 * ${(p) => p.theme.space["3xs"]}));
+    }
+    &:hover::before {
+      opacity: 1;
+    }
+  }
+  &:active {
+    transform: scale(0.99);
+    transition-duration: ${(p) => p.theme.dur.micro};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover,
+    &:active {
+      transform: none;
+    }
+  }
 `;
 
-const Body = styled.article`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: ${(p) => p.theme.space.md};
+const Text = styled.div`
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: ${(p) => p.theme.space.sm};
+  padding: ${(p) => p.theme.space.lg};
 
-  @media (min-width: ${(p) => p.theme.bp.stage}) {
-    ${(p) =>
-      (p.$lead || p.$coda) &&
-      css`
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-        column-gap: ${p.theme.layout.gap};
-        align-items: start;
-      `}
-    ${(p) =>
-      p.$lead &&
-      css`
-        > .plate {
-          grid-column: 1 / span 7;
-        }
-        > .text {
-          grid-column: 8 / span 5;
-        }
-      `}
-    ${(p) =>
-      p.$coda &&
-      css`
-        > .text {
-          grid-column: 1 / -1;
-          display: grid;
-          grid-template-columns: repeat(12, minmax(0, 1fr));
-          column-gap: ${p.theme.layout.gap};
-        }
-        > .text > h3 {
-          grid-column: 1 / span 5;
-        }
-        > .text > .rest {
-          grid-column: 7 / -1;
-        }
-      `}
-  }
-
-  h3 {
+  .title {
     ${role("title")}
-    max-width: 24ch;
+    color: ${(p) => p.theme.ink};
   }
-  .rest {
-    margin-top: ${(p) => p.theme.space.xs};
+  .title a {
+    color: inherit;
+    outline: none;
   }
-  .what {
+  /* the hit area: the whole card */
+  .title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: ${(p) => p.theme.radiusPlate};
+  }
+  .title a:focus-visible::after {
+    outline: ${(p) => p.theme.space["3xs"]} solid ${(p) => p.theme.focus};
+    outline-offset: ${(p) => p.theme.space["2xs"]};
+  }
+  /* a box of its own, so the title can travel to the project's page */
+  .title span {
+    display: inline-block;
+  }
+  .meta {
+    ${role("small")}
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: ${(p) => p.theme.space["2xs"]} ${(p) => p.theme.space.md};
+    color: ${(p) => p.theme.stone2};
+  }
+  .meta .kind {
+    display: inline-flex;
+    align-items: center;
+    gap: ${(p) => p.theme.space.xs};
+  }
+  .use {
     color: ${(p) => p.theme.stone};
     max-width: 46ch;
   }
-  .meta,
+  .figure {
+    ${role("small")}
+    color: ${(p) => p.theme.ink};
+  }
   .stack {
-    ${role("small")}
-    color: ${(p) => p.theme.stone2};
-  }
-  .meta {
-    margin-top: ${(p) => p.theme.space.sm};
+    margin-top: auto;
+    padding-top: ${(p) => p.theme.space.xs};
   }
 `;
 
-const Toggle = styled.button`
-  ${role("small")}
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  min-height: ${(p) => p.theme.layout.control};
-  margin-top: ${(p) => p.theme.space["2xs"]};
-  background: none;
-  border: 0;
-  cursor: pointer;
-  color: ${(p) => p.theme.pine};
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-  transition: color ${(p) => p.theme.dur.micro} ${(p) => p.theme.ease};
-
-  &:hover {
-    color: ${(p) => p.theme.pineDeep};
-    text-decoration-thickness: 2px;
+// Runs a task once the browser has pictured the page as it stands: two
+// frames on. A browser with no frames to wait for pictures nothing.
+const afterNextPicture = (task) => {
+  if (typeof window.requestAnimationFrame !== "function") {
+    task();
+    return;
   }
-  &:active {
-    transform: translateY(1px);
-  }
-`;
-
-const Note = styled.div`
-  margin-top: ${(p) => p.theme.space.xs};
-
-  &.fresh {
-    animation: ${noteIn} ${(p) => p.theme.dur.short} ${(p) => p.theme.ease} both;
-  }
-
-  dt {
-    ${role("small")}
-    font-weight: 500;
-    color: ${(p) => p.theme.ink};
-    margin-top: ${(p) => p.theme.space.md};
-  }
-  dt:first-child {
-    margin-top: 0;
-  }
-  dd {
-    color: ${(p) => p.theme.stone};
-    margin-top: ${(p) => p.theme.space["2xs"]};
-    max-width: 62ch;
-  }
-  dd b {
-    color: ${(p) => p.theme.ink};
-    font-weight: 500;
-  }
-  dd.out {
-    color: ${(p) => p.theme.ink};
-  }
-  .repo {
-    display: inline-flex;
-    align-items: center;
-    min-height: ${(p) => p.theme.layout.control};
-    margin-top: ${(p) => p.theme.space.xs};
-  }
-`;
-
-const metaLine = (project) => [project.role, project.year].filter(Boolean).join(", ");
-
-const hasNote = (project) =>
-  Boolean(project.brief || project.decision || project.outcome || project.href);
-
-const NoteBody = ({ project }) => (
-  <>
-    <dl>
-      {project.brief ? (
-        <>
-          <dt>The brief</dt>
-          <dd>{project.brief}</dd>
-        </>
-      ) : null}
-      {project.decision ? (
-        <>
-          <dt>The decision that mattered</dt>
-          <dd>{project.decision}</dd>
-        </>
-      ) : null}
-      {project.outcome ? (
-        <>
-          <dt>The outcome</dt>
-          <dd className="out">{project.outcome}</dd>
-        </>
-      ) : null}
-    </dl>
-    {project.href ? (
-      <Lnk className="repo" href={project.href} target="_blank" rel="noreferrer noopener">
-        View repo
-        <NewTab />
-      </Lnk>
-    ) : null}
-  </>
-);
+  window.requestAnimationFrame(() => window.requestAnimationFrame(task));
+};
 
 /**
- * One field note as a card: its system design chart, what it is, and a note
- * (brief, decision, outcome) that opens in place.
+ * Gives a card's parts the names they share with the project's page, so the
+ * browser grows one into the other. A page may draw the same project twice,
+ * and a name on two elements stops the whole change of page, so the names go
+ * on the card in hand alone, and come off again.
  *
- * @param {{project: object, open: boolean, onToggle: function(string): void, density: ("compact"|"full"), wide: boolean}} props
- *     `wide` sets the card across the row, chart beside text.
- * @returns {React.ReactElement}
+ * @param {string} slug The project's slug.
+ * @param {{plate: ?HTMLElement, title: ?HTMLElement}} parts The card's parts.
+ * @returns {function(): void} Takes the names off.
  */
-const ProjectCard = ({ project, open, onToggle, density = "compact", wide = false }) => {
-  // The note fades in only after a click, never on first paint.
-  const [touched, setTouched] = useState(false);
-  const spec = PLATES[project.sketch];
-  const lead = Boolean(project.defaultOpen);
-  // set across the row: the lead, and a card that would be alone on its row
-  const spread = lead || wide;
-  const coda = !project.sketch;
-  const noteId = `note-${project.id}-more`;
-  const titleId = `note-${project.id}-t`;
-  const stack = project.stack || [];
+const nameParts = (slug, parts) => {
+  const named = MORPH_PARTS.filter((kind) => parts[kind]).map((kind) => ({ kind, node: parts[kind] }));
+  named.forEach(({ kind, node }) => {
+    node.style.viewTransitionName = transitionName(kind, slug);
+  });
+  return () =>
+    named.forEach(({ node }) => {
+      node.style.viewTransitionName = "";
+    });
+};
 
-  const onClick = () => {
-    setTouched(true);
-    onToggle(project.id);
+const Meta = ({ category, year }) =>
+  category || year ? (
+    <p className="meta">
+      {category ? (
+        <span className="kind">
+          <Icon name={category.icon} />
+          {category.label}
+        </span>
+      ) : null}
+      {year ? <span>{year}</span> : null}
+    </p>
+  ) : null;
+
+/**
+ * One project as a card: its chart, title, domain and year, its use case,
+ * one figure where the project has one, and up to four of its stack. The
+ * whole card is one link to the project's page: a real address, so a new tab
+ * and a page with no script both work, and a plain click that changes page
+ * in place with the card growing into the page it opens.
+ *
+ * @param {{project: object, place: string, density: ("compact"|"full"),
+ *     heading: string, as: string, morph: boolean}} props
+ *     `place` names where the card sits ("hero", "selected", "all"), so the
+ *     same project drawn twice has two link ids; `heading` is the title's
+ *     heading element; `as` is the card's own element; `morph` lets the card
+ *     grow into the page it opens, and a card drawn with it off opens that
+ *     page plainly.
+ * @returns {?React.ReactElement} Nothing for a project whose slug is not one:
+ *     it has no page to open.
+ */
+const ProjectCard = ({ project, place = "work", density = "compact", heading = "h3", as = "li", morph = true }) => {
+  const plateRef = useRef(null);
+  const titleRef = useRef(null);
+  const { open } = useSiteNavigation();
+  if (!project || !isSlug(project.slug)) return null;
+
+  const Heading = heading;
+  const spec = plateFor(project.plate);
+  const linkId = `card-${place}-${project.slug}`;
+  const to = workPath(project.slug);
+
+  // Growing into the page: the card's parts carry the page's names while it
+  // opens, and lose them once the browser has pictured the change.
+  const openWithMorph = () => {
+    const release = nameParts(project.slug, { plate: plateRef.current, title: titleRef.current });
+    try {
+      open(to, { morph: true, focusId: linkId });
+    } finally {
+      afterNextPicture(release);
+    }
   };
+  const openPlainly = () => open(to, { morph: false, focusId: linkId });
+  const openIt = morph ? openWithMorph : openPlainly;
 
   return (
-    <Item $lead={spread} $coda={coda}>
-      <Body id={`note-${project.id}`} aria-labelledby={titleId} $lead={spread} $coda={coda}>
-        {spec ? (
-          <div className="plate">
-            <Plate spec={spec} density={density} caption={lead} />
-          </div>
-        ) : null}
-        <div className="text">
-          <h3 id={titleId}>{project.title}</h3>
-          <div className="rest">
-            <p className="what">{project.what}</p>
-            {metaLine(project) ? <p className="meta">{metaLine(project)}</p> : null}
-            {stack.length > 0 ? <p className="stack">{stack.join(", ")}</p> : null}
-            {hasNote(project) ? (
-              <>
-                <Toggle type="button" aria-expanded={open} aria-controls={noteId} onClick={onClick}>
-                  {open ? "Hide the note" : "Read the note"}
-                  <span className="sr-only"> on {project.title}</span>
-                </Toggle>
-                <Note id={noteId} hidden={!open} className={touched ? "fresh" : undefined}>
-                  <NoteBody project={project} />
-                </Note>
-              </>
-            ) : null}
-          </div>
+    <Item as={as}>
+      {spec ? (
+        <div ref={plateRef}>
+          <Plate spec={spec} density={density} />
         </div>
-      </Body>
+      ) : null}
+      <Text>
+        <Heading className="title">
+          <a id={linkId} href={siteHref(to)} onClick={inApp(openIt)}>
+            <span ref={titleRef}>{project.title}</span>
+          </a>
+        </Heading>
+        <Meta category={categoryOf(project.category)} year={project.year} />
+        <p className="use">{project.useCase}</p>
+        {project.figure ? <p className="figure">{project.figure}</p> : null}
+        <StackLogos className="stack" items={project.stack} max={STACK_ON_CARD} />
+      </Text>
     </Item>
   );
 };
 
-export default React.memo(ProjectCard);
+export default ProjectCard;

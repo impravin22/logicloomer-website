@@ -1,11 +1,16 @@
 // The system design charts: one small grid spec per system.
 //
 // Each chart draws only what its project's own text states. The first eight
-// carry the nodes, edges and labels of the sketches they replace; the other
+// carry the nodes, edges and labels of the sketches they replace; the next
 // twelve are drawn from the sentence, README or architecture document named
-// beside them. `tech`, edge labels and lanes add only facts from the same
-// source. One node per chart is lit: the one the note's "decision that
-// mattered" turns on.
+// beside them; the last five draw only the steps the content brief names for
+// their project. Two of the earlier ones (sales, marketbot) are redrawn from
+// the brief, where it corrects what they showed. `tech`, edge labels and
+// lanes add only facts from the same source. One node per chart is lit: the
+// one the note's "decision that mattered" turns on.
+//
+// A chart's key is public: it is written into the page as an id. It names
+// what the system does, never what it is called inside the company.
 //
 // kind: a box is a service (the default), a drum a store, a bevelled box a
 // model or agent, a pill a person, a dashed box a system outside this one.
@@ -13,6 +18,9 @@
 
 const node = (id, label, col, row, extra) => ({ id, label, col, row, ...extra });
 const edge = (from, to, extra) => ({ from, to, ...extra });
+
+// The edges of a chart whose nodes follow one another in a single line.
+const chain = (ids) => ids.slice(1).map((id, index) => edge(ids[index], id));
 
 export const PLATES = {
   autofix: {
@@ -54,14 +62,14 @@ export const PLATES = {
       node("sso", "SSO", 1, 1, { tech: "Azure AD", accent: true }),
       node("core", "MCP\ncore", 2, 1, { tech: "TypeScript" }),
       node("okr", "Rapid-\nOKR", 3, 0),
-      node("skills", "Skill\nportal", 3, 1),
+      node("library", "Skills", 3, 1, { tech: "library" }),
       node("next", "+ next", 3, 2, { kind: "external" }),
     ],
     edges: [
       edge("claude", "sso", { label: "OAuth" }),
       edge("sso", "core"),
       edge("core", "okr"),
-      edge("core", "skills"),
+      edge("core", "library"),
       edge("core", "next"),
     ],
   },
@@ -125,18 +133,24 @@ export const PLATES = {
       edge("dagster", "pgvector"),
     ],
   },
+  // The content brief: "a chat assistant whose router sends each question to a
+  // hardware, software, eco-certification or multi-agent path; the specialists
+  // run in parallel". The third specialist's name is one word too long for a
+  // narrow cell, so its second word is its technology line: a wide chart reads
+  // "Eco" over "certification", a narrow one "Eco".
   sales: {
     id: "sales",
-    label: "Multi-agent fan-out",
+    label:
+      "A router sends each question to a hardware, software or eco-certification specialist, or to several of them in parallel",
     cols: 3,
     rows: 3,
     nodes: [
-      node("router", "Router", 0, 1, { tech: "picks one", accent: true }),
-      node("product", "Product", 2, 0, { kind: "model" }),
-      node("competitor", "Competitor", 2, 1, { kind: "model" }),
-      node("general", "General", 2, 2, { kind: "model" }),
+      node("router", "Router", 0, 1, { tech: "one or several", accent: true }),
+      node("hardware", "Hardware", 2, 0, { kind: "model" }),
+      node("software", "Software", 2, 1, { kind: "model" }),
+      node("eco", "Eco", 2, 2, { kind: "model", tech: "certification" }),
     ],
-    edges: [edge("router", "product"), edge("router", "competitor"), edge("router", "general")],
+    edges: [edge("router", "hardware"), edge("router", "software"), edge("router", "eco")],
   },
   sensai: {
     id: "sensai",
@@ -171,10 +185,10 @@ export const PLATES = {
     ],
   },
 
-  // gma-backend ARCHITECTURE.md: "the model never produces a price"; "one code
-  // path for every mutation, one authority for every number"
-  gma: {
-    id: "gma",
+  // The platform's architecture document: "the model never produces a price";
+  // "one code path for every mutation, one authority for every number"
+  marketing: {
+    id: "marketing",
     label: "The web app and AI assistants over MCP reach one backend; it alone derives every number, and calls Gemini, Postgres and the agency's work systems",
     cols: 3,
     rows: 3,
@@ -199,10 +213,10 @@ export const PLATES = {
       edge("backend", "systems"),
     ],
   },
-  // t-mgr-backend: the API, the Teams bot and the scheduler run from one image
-  // and share one database; "Server-authoritative governance"
-  tmgr: {
-    id: "tmgr",
+  // The backend's repository: the API, the Teams bot and the scheduler run from
+  // one image and share one database; "Server-authoritative governance"
+  transformation: {
+    id: "transformation",
     label: "A web app, a Teams bot and a scheduler share one Postgres; the API holds the rules, and Claude on Bedrock only drafts",
     cols: 3,
     rows: 3,
@@ -362,14 +376,16 @@ export const PLATES = {
       edge("graph", "tts"),
     ],
   },
-  // impravin22/pravys-market-bot README, schedule and CAN SLIM thresholds
+  // impravin22/pravys-market-bot README, schedule and CAN SLIM thresholds. The
+  // content brief: "a Cloudflare Worker cron starts the jobs"
   marketbot: {
     id: "marketbot",
-    label: "A GitHub Actions cron pulls yfinance data, runs the CAN SLIM screen, has Gemini write the digest and posts it to Telegram",
+    label:
+      "A Cloudflare Worker cron starts the job: it pulls yfinance data, runs the CAN SLIM screen, has Gemini write the digest and posts it to Telegram",
     cols: 3,
     rows: 2,
     nodes: [
-      node("cron", "Actions\ncron", 0, 0),
+      node("cron", "Cloudflare\ncron", 0, 0),
       node("data", "yfinance", 1, 0, { kind: "external", tech: "NSE data" }),
       node("screen", "CAN SLIM", 2, 0, { tech: "7 letters", accent: true }),
       node("gemini", "Gemini", 2, 1, { kind: "model", tech: "narrative" }),
@@ -422,6 +438,101 @@ export const PLATES = {
       edge("schema", "docx"),
     ],
   },
+  // The content brief's steps: workbook, ingest by column code, snapshots,
+  // binding gate (the deciding node), standard export with manifest, review
+  specbridge: {
+    id: "specbridge",
+    label:
+      "A spec workbook is ingested by column code into snapshots; a binding gate withholds any attribute whose column changed, before the standard export with its manifest goes to review",
+    cols: 3,
+    rows: 2,
+    nodes: [
+      node("workbook", "Workbook", 0, 0, { kind: "store" }),
+      node("ingest", "Ingest", 1, 0, { tech: "by column code" }),
+      node("snapshots", "Snapshots", 2, 0, { kind: "store" }),
+      node("gate", "Binding\ngate", 2, 1, { accent: true }),
+      node("export", "Standard\nexport", 1, 1),
+      node("review", "Review", 0, 1),
+    ],
+    edges: chain(["workbook", "ingest", "snapshots", "gate", "export", "review"]),
+  },
+  // The content brief's steps: deal sheet, cost forecast, calculator (the
+  // deciding node), flags, audit log
+  bidcost: {
+    id: "bidcost",
+    label:
+      "A deal sheet and a cost forecast feed a calculator of pure code, which flags edge cases and writes an audit log",
+    cols: 3,
+    rows: 2,
+    nodes: [
+      node("deal", "Deal sheet", 0, 0, { kind: "store" }),
+      node("forecast", "Cost\nforecast", 1, 0),
+      node("calculator", "Calculator", 2, 0, { accent: true }),
+      node("flags", "Flags", 2, 1),
+      node("audit", "Audit log", 1, 1, { kind: "store" }),
+    ],
+    edges: chain(["deal", "forecast", "calculator", "flags", "audit"]),
+  },
+  // The content brief's steps: engineer, Kubernetes (the deciding node), Ray
+  // workers on 3 GPU nodes, shared storage, monitoring
+  gpucluster: {
+    id: "gpucluster",
+    label:
+      "An engineer asks Kubernetes for GPUs; it places Ray workers on three GPU nodes, with shared storage and monitoring",
+    cols: 3,
+    rows: 2,
+    nodes: [
+      node("engineer", "Engineer", 0, 0, { kind: "person" }),
+      node("kubernetes", "Kubernetes", 1, 0, { accent: true }),
+      node("ray", "Ray\nworkers", 2, 0, { tech: "3 GPU nodes" }),
+      node("storage", "Shared\nstorage", 2, 1, { kind: "store" }),
+      node("monitoring", "Monitoring", 1, 1),
+    ],
+    edges: chain(["engineer", "kubernetes", "ray", "storage", "monitoring"]),
+  },
+  // The content brief's steps: task, classify, live docs, gates (the deciding
+  // node), review, ship
+  maestro: {
+    id: "maestro",
+    label: "A task is classified, checked against live docs, run through the gates, reviewed and shipped",
+    cols: 3,
+    rows: 2,
+    nodes: [
+      node("task", "Task", 0, 0),
+      node("classify", "Classify", 1, 0),
+      node("docs", "Live docs", 2, 0),
+      node("gates", "Gates", 2, 1, { accent: true }),
+      node("review", "Review", 1, 1),
+      node("ship", "Ship", 0, 1),
+    ],
+    edges: chain(["task", "classify", "docs", "gates", "review", "ship"]),
+  },
+  // The content brief's steps: CV and posting, extract, model rates with
+  // quotes, quote check (the deciding node), score and report
+  cvfit: {
+    id: "cvfit",
+    label:
+      "A CV and a posting are extracted, the model rates them with quotes, a quote check rejects any quote not in the CV, and a script writes the score and report",
+    cols: 3,
+    rows: 2,
+    nodes: [
+      node("inputs", "CV and\nposting", 0, 0),
+      node("extract", "Extract", 1, 0),
+      node("rates", "Model\nrates", 2, 0, { kind: "model" }),
+      node("check", "Quote\ncheck", 2, 1, { accent: true }),
+      node("score", "Score and\nreport", 1, 1),
+    ],
+    edges: chain(["inputs", "extract", "rates", "check", "score"]),
+  },
 };
 
-export default PLATES;
+/**
+ * The chart a project names.
+ *
+ * @param {*} key A chart's key, as a project's `plate` field writes it.
+ * @returns {?object} The chart's spec, or null for anything that is not the
+ *     key of a chart: a name every object answers to (such as "constructor")
+ *     finds none.
+ */
+export const plateFor = (key) =>
+  typeof key === "string" && Object.prototype.hasOwnProperty.call(PLATES, key) ? PLATES[key] : null;

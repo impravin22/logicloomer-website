@@ -18,32 +18,27 @@ const THREAD_SET = {
   brightness: 1.25,
   fade: 0.35,
 };
-// A quiet field is fainter and does not answer the pointer.
-const QUIET_OPACITY = 0.5;
 
 /**
- * The page's moving threads, in the theme's own colours. They stop when the
- * reader pauses the page's motion, and a failure in the drawing costs only
- * the threads. Fills its parent, which sets where it sits.
+ * The page's moving threads, in the theme's own colours. They stop, and stop
+ * parting under the pointer, when the reader pauses the page's motion, and a
+ * failure in the drawing costs only the threads. Fills its parent, which sets
+ * where it sits.
  *
- * @param {{quiet: boolean}} props A quiet field is fainter and does not part
- *     under the pointer: for a second showing lower on the page.
  * @returns {React.ReactElement}
  */
-const ThreadField = ({ quiet = false }) => {
+const ThreadField = () => {
   const theme = useTheme();
   const { paused } = useMotion();
-  const still = paused || quiet;
   return (
     <ErrorBoundary fallback={null}>
       <Threads
         {...THREAD_SET}
         color={theme.ink}
         accentColor={theme.accent}
-        opacity={quiet ? QUIET_OPACITY : 1}
         paused={paused}
-        enableMouseInteraction={!still}
-        parting={still ? 0 : THREAD_SET.parting}
+        enableMouseInteraction={!paused}
+        parting={paused ? 0 : THREAD_SET.parting}
       />
     </ErrorBoundary>
   );
