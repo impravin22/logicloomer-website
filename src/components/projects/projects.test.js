@@ -22,8 +22,8 @@ const SLUG = /^[a-z0-9-]+$/;
 // The content brief's set, compared without regard to capitals.
 const STATUSES = ["production", "pilot", "prototype", "open source", "venture", "in progress"];
 const REQUIRED_TEXT = ["slug", "title", "category", "useCase"];
-const OPTIONAL_TEXT = ["year", "status", "role", "users", "problem", "built", "decision", "figure", "outcome", "next", "brief", "plate"];
-const KNOWN_FIELDS = [...REQUIRED_TEXT, ...OPTIONAL_TEXT, "stack", "figures", "links"];
+const OPTIONAL_TEXT = ["year", "status", "role", "users", "problem", "built", "decision", "figure", "outcome", "next", "brief", "plate", "failure"];
+const KNOWN_FIELDS = [...REQUIRED_TEXT, ...OPTIONAL_TEXT, "stack", "figures", "links", "example"];
 // The order the approved preview shows the work in: newest first, the four
 // selected systems after the rest of their year, entries with no year last.
 const PREVIEW_ORDER = [
@@ -34,6 +34,7 @@ const PREVIEW_ORDER = [
   "spec-bridge",
   "vlm",
   "bid-cost",
+  "repo-to-runbook",
   "maestro",
   "cv-fit",
   "market-bot",
@@ -165,6 +166,29 @@ describe("The project data file", () => {
     expect(links.length).toBeGreaterThan(0);
     expect(badFigures).toEqual([]);
     expect(badLinks).toEqual([]);
+  });
+
+  it("backs every claim of an example answer with lines pinned to one commit", () => {
+    // Arrange
+    const PINNED_LINES =
+      /^https:\/\/github\.com\/impravin22\/[\w-]+\/blob\/[0-9a-f]{12}\/([\w./-]+)#L(\d+)(?:-L(\d+))?$/;
+    // The words a link must carry for the lines it opens.
+    const labelFor = (href) => {
+      const [, path, first, last] = PINNED_LINES.exec(href) || [];
+      return last ? `${path}, lines ${first} to ${last}` : `${path}, line ${first}`;
+    };
+    const examples = data.projects.filter((project) => "example" in project).map((project) => project.example);
+
+    // Act
+    const claims = examples.flatMap((example) => example.answer);
+    const sources = claims.flatMap((claim) => claim.sources);
+
+    // Assert
+    expect(examples.length).toBeGreaterThan(0);
+    expect(examples.every((example) => isText(example.question))).toBe(true);
+    expect(claims.every((claim) => isText(claim.text) && claim.sources.length > 0)).toBe(true);
+    expect(sources.filter((source) => !PINNED_LINES.test(source.href))).toEqual([]);
+    expect(sources.map((source) => source.label)).toEqual(sources.map((source) => labelFor(source.href)));
   });
 
   it("files every project under a category that exists", () => {

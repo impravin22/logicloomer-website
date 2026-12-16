@@ -50,9 +50,9 @@ describe("layoutPlate on every chart", () => {
     const cases = CHART_CASES.length;
 
     // Assert
-    expect(charts).toHaveLength(25);
+    expect(charts).toHaveLength(26);
     expect(DENSITY_NAMES).toEqual(["compact", "full"]);
-    expect(cases).toBe(50);
+    expect(cases).toBe(52);
   });
 
   it.each(CHART_CASES)("keeps every node of %s inside its %s canvas", (id, density) => {

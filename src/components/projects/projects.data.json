@@ -508,6 +508,86 @@
       "plate": "manufacturing"
     },
     {
+      "slug": "repo-to-runbook",
+      "title": "Repo-to-Runbook",
+      "category": "open",
+      "year": "2026",
+      "status": "Prototype",
+      "useCase": "Ask a codebase a day-one question and get an answer with the file and line for every claim.",
+      "users": "No one yet: it is a prototype. It is built for engineers in their first week on a codebase.",
+      "problem": "A new engineer's first questions need the whole codebase to answer, and an answer with no source has to be checked by hand.",
+      "built": "A small Python command-line tool. One Snap call picks a lane: eight files for a narrow question, the whole repo for a broad one. One Savant call writes the answer, with a quote for every claim. Plain code then looks for each quote in the file it names.",
+      "decision": "The model does not mark its own work. **Plain code checks every quote against the file**, and one changed character fails. A fast answer that fails the check, or that the model calls incomplete, is **asked again with the whole repo**.",
+      "example": {
+        "question": "What triggers the scheduled jobs, and when does each one run?",
+        "note": "Three of the 14 claims in one answer. In the full answer 15 of 17 quotes checked out, and the two that did not are not shown here. The last claim found a real fault in my own bot: nothing starts the evening recap.",
+        "answer": [
+          {
+            "text": "The scheduled jobs are triggered by Cloudflare Worker cron triggers, declared under [triggers] crons in worker/wrangler.toml (three expressions).",
+            "sources": [
+              {
+                "label": "worker/wrangler.toml, lines 29 to 34",
+                "href": "https://github.com/impravin22/pravys-market-bot/blob/4b737c002d9b/worker/wrangler.toml#L29-L34"
+              }
+            ]
+          },
+          {
+            "text": "Morning pulse runs 03:00 UTC Mon-Fri (08:30 IST / 11:00 TPE), i.e. pre-market.",
+            "sources": [
+              {
+                "label": ".github/workflows/market-pulse-morning.yml, lines 3 to 6",
+                "href": "https://github.com/impravin22/pravys-market-bot/blob/4b737c002d9b/.github/workflows/market-pulse-morning.yml#L3-L6"
+              }
+            ]
+          },
+          {
+            "text": "One inconsistency in the files: the evening workflow's comment claims Worker dispatch at 10:15 UTC Mon-Fri, but neither the cron list in wrangler.toml nor CRON_TO_WORKFLOW contains an evening entry.",
+            "sources": [
+              {
+                "label": ".github/workflows/market-pulse-evening.yml, lines 3 to 5",
+                "href": "https://github.com/impravin22/pravys-market-bot/blob/4b737c002d9b/.github/workflows/market-pulse-evening.yml#L3-L5"
+              },
+              {
+                "label": "worker/src/index.ts, lines 73 to 77",
+                "href": "https://github.com/impravin22/pravys-market-bot/blob/4b737c002d9b/worker/src/index.ts#L73-L77"
+              }
+            ]
+          }
+        ]
+      },
+      "failure": "Asked for the 2 a.m. runbook, the first version said there isn't one, and stopped. True, and no use at 2 a.m. Two of its eight answers to that question had no citation that checked out. Now every claim must carry one, the answer is built from the code when no document has it, and an answer with no sound citation is asked once more. **All eight new answers had citations that checked out.**",
+      "figure": "8 of 10 questions passed",
+      "figures": [
+        {
+          "value": "8 of 10",
+          "label": "questions passed, by rules written before any answer was read"
+        },
+        {
+          "value": "23%",
+          "label": "cheaper than reading the whole repo every time, but slower overall"
+        },
+        {
+          "value": "0 of 5,528",
+          "label": "damaged quotes that got past the check"
+        }
+      ],
+      "outcome": "The score was 8 of 10 before the fixes and after them: one failure was fixed and another appeared. Routing matched the whole-repo score for less money, but a wrong guess pays and waits twice. At three cents a question, **I would start a customer on the whole repo** and add routing when the volume makes it worth it.",
+      "next": "Not built yet. For a real customer I would add access controls, so an answer uses only files the person may read; audit logs; agreed data boundaries; and a way for engineers to mark an answer wrong.",
+      "stack": [
+        "Python",
+        "SubQ Savant",
+        "SubQ Snap",
+        "pytest"
+      ],
+      "links": [
+        {
+          "label": "View the repository on GitHub",
+          "href": "https://github.com/impravin22/repo-to-runbook"
+        }
+      ],
+      "plate": "runbook"
+    },
+    {
       "slug": "maestro",
       "title": "Maestro",
       "category": "open",
@@ -589,7 +669,7 @@
       "title": "Pravy's Market Bot",
       "category": "open",
       "year": "2026",
-      "useCase": "A live agent that runs a CAN SLIM screen over the NSE and posts a morning, evening and weekly digest to Telegram. It schedules itself and skips the holidays.",
+      "useCase": "A live agent that runs a CAN SLIM screen over the NSE and posts to Telegram every weekday morning and twice at the weekend. It schedules itself and skips the holidays.",
       "decision": "A Cloudflare Worker cron starts the jobs, because GitHub's own cron ran up to 64 minutes late.",
       "figure": "56+ tests",
       "figures": [

@@ -118,7 +118,7 @@ describe("Chart specs and the data that names them", () => {
     const mismatched = entries.filter(([key, spec]) => spec.id !== key).map(([key]) => key);
 
     // Assert
-    expect(entries).toHaveLength(25);
+    expect(entries).toHaveLength(26);
     expect(mismatched).toEqual([]);
   });
 
@@ -274,6 +274,19 @@ describe("The charts redrawn from the content brief", () => {
     expect(edgesTo(spec, "cron")).toEqual([]);
     expect(edgesFrom(spec, "cron")).toEqual(["data"]);
     expect(spec.label).toMatch(/^A Cloudflare Worker cron starts the job/);
+  });
+
+  it("promises only the market bot's digests that something starts: weekday mornings and two at the weekend", () => {
+    // Arrange
+    const project = PROJECTS.find((entry) => entry.plate === "marketbot");
+
+    // Act
+    const telegram = nodeOf(PLATES.marketbot, "telegram");
+
+    // Assert
+    expect(project.useCase).toContain("posts to Telegram every weekday morning and twice at the weekend");
+    expect(project.useCase).not.toMatch(/evening/i);
+    expect(telegram.tech).toBe("3 digests");
   });
 
   it("names GitHub's cron nowhere in the market bot's chart", () => {

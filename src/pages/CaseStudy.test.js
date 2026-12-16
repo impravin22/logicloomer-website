@@ -23,6 +23,8 @@ const PARTS = [
   ["built", "What I built"],
   ["decision", "The decision that mattered"],
   ["plate", "Architecture"],
+  ["example", "An answer, with its evidence"],
+  ["failure", "What failed first"],
   ["outcome", "Outcome"],
   ["next", "What came next"],
   ["stack", "Stack"],
@@ -431,6 +433,43 @@ describe("The case page", () => {
     });
   });
 
+  describe("An answer, with its evidence", () => {
+    const RUNBOOK = bySlugHere("repo-to-runbook");
+    const TITLE = "An answer, with its evidence";
+
+    it("shows the question, then each claim with a link to every line it cites", () => {
+      // Arrange
+      const { question, note, answer } = RUNBOOK.example;
+
+      // Act
+      show("repo-to-runbook");
+      const evidence = answer.map((claim, index) =>
+        within(part(TITLE)).getByRole("list", { name: `Evidence for claim ${index + 1}` })
+      );
+
+      // Assert
+      expect(within(part(TITLE)).getByText(question)).toBeInTheDocument();
+      expect(within(part(TITLE)).getByText(note)).toBeInTheDocument();
+      answer.forEach((claim, index) => {
+        const links = within(evidence[index]).getAllByRole("link");
+        expect(within(part(TITLE)).getByText(claim.text)).toBeInTheDocument();
+        expect(links.map((link) => link.getAttribute("href"))).toEqual(claim.sources.map((source) => source.href));
+        links.forEach((link) => expect(link).toHaveAttribute("rel", "noreferrer noopener"));
+      });
+    });
+
+    it("draws the icons of its two parts", () => {
+      // Arrange
+      show("repo-to-runbook");
+
+      // Act
+      const icons = [TITLE, "What failed first"].map((title) => partIcon(title).getAttribute("data-icon"));
+
+      // Assert
+      expect(icons).toEqual(["magnifying-glass", "screwdriver-wrench"]);
+    });
+  });
+
   describe("Outcome", () => {
     it("shows the gateway's three figures, each with what it counts, and no other number", () => {
       // Arrange
@@ -615,9 +654,9 @@ describe("The case page", () => {
       expect(blend).toBe("https://github.com/impravin22/blendnbubbles");
     });
 
-    it("marks every new-tab link on the page, wherever it is", () => {
+    it.each(["maestro", "repo-to-runbook"])("marks every new-tab link on the page of %s, wherever it is", (slug) => {
       // Arrange
-      show("maestro");
+      show(slug);
 
       // Act
       const newTab = within(main())
